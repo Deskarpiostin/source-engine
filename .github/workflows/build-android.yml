@@ -14,6 +14,8 @@ jobs:
         sudo dpkg --add-architecture i386
         sudo apt-get update
         sudo apt-get install -f -y openjdk-8-jdk-headless zip apksigner imagemagick zlib1g:i386 libstdc++6:i386
+        export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+        export PATH="$JAVA_HOME/bin:$PATH"
     - name: Build Android (32 bit)
       run: |
         scripts/build-android-armv7a.sh
@@ -23,7 +25,11 @@ jobs:
         scripts/build-android-aarch64.sh   
     - name: Build APK
       run: |
-        chmod +x scripts/build-apk.sh
+        echo "JAVA_HOME=$JAVA_HOME"
+        command -v java
+        java -version
+        command -v javac
+        javac -version
         scripts/build-apk.sh
     - name: Rename APK
       run: |
