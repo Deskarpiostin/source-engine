@@ -4,15 +4,16 @@ on: [push, pull_request]
 
 jobs:
   build-apk-for-android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v7
     - name: Cloning modlaucher repo and preparing for building
       run: |
         git clone https://github.com/ItzVladik/srceng-mod-launcher
+        sudo dpkg --add-architecture i386
         sudo apt-get update
-        sudo apt-get install -f -y openjdk-8-jre zip apksigner imagemagick
+        sudo apt-get install -f -y openjdk-8-jre zip apksigner imagemagick zlib1g:i386 libstdc++6:i386
     - name: Build Android (32 bit)
       run: |
         scripts/build-android-armv7a.sh
