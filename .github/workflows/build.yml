@@ -7,12 +7,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build linux-i386
       run: |
         scripts/build-ubuntu-i386.sh
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: linux-i386
         path: bin
@@ -21,12 +21,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build linux-amd64
       run: |
         scripts/build-ubuntu-amd64.sh
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: linux-amd64
         path: bin
@@ -35,7 +35,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build windows-i386
       run: |
         git submodule init && git submodule update
@@ -43,7 +43,7 @@ jobs:
         ./waf.bat install
 
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: windows-i386
         path: bin
@@ -52,7 +52,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build windows-amd64
       run: |
         git submodule init && git submodule update
@@ -60,7 +60,7 @@ jobs:
         ./waf.bat install
 
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: windows-amd64
         path: bin
@@ -69,7 +69,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build dedicated windows-i386
       run: |
         git submodule init && git submodule update
@@ -77,7 +77,7 @@ jobs:
         ./waf.bat install 
 
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: windows-dedicated-i386
         path: bin
@@ -86,14 +86,14 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build dedicated windows-amd64
       run: |
         git submodule init && git submodule update
         ./waf.bat configure -T release --build-games=tf_port --prefix=bin -d
         ./waf.bat install
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: windows-dedicated-amd64
         path: bin
@@ -102,13 +102,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build dedicated linux-i386
       run: |
         scripts/build-ubuntu-i386.sh -d
 
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: linux-dedicated-i386
         path: bin
@@ -117,12 +117,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build dedicated linux-amd64
       run: |
         scripts/build-ubuntu-amd64.sh -d
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: linux-dedicated-amd64
         path: bin
@@ -131,12 +131,12 @@ jobs:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build macos-amd64
       run: |
         scripts/build-macos-amd64.sh
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: macos-amd64
         path: bin
@@ -145,13 +145,13 @@ jobs:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Build dedicated macos-amd64
       run: |
         scripts/build-macos-amd64.sh -d
 
     - name: 'Upload Artifact'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: macos-dedicated-amd64
         path: bin
