@@ -18,13 +18,14 @@ from waflib.Tools import c_config
 from collections import OrderedDict
 import os
 import sys
+import glob
 
 ANDROID_NDK_ENVVARS = ['ANDROID_NDK_HOME', 'ANDROID_NDK']
 ANDROID_NDK_SUPPORTED = [10, 19, 20, 31]
 ANDROID_NDK_HARDFP_MAX = 11 # latest version that supports hardfp
 ANDROID_NDK_GCC_MAX = 17 # latest NDK that ships with GCC
 ANDROID_NDK_UNIFIED_SYSROOT_MIN = 15
-ANDROID_NDK_SYSROOT_FLAG_MAX = 19 # latest NDK that need --sysroot flag
+ANDROID_NDK_SYSROOT_FLAG_MAX = 32 # latest NDK that need --sysroot flag
 ANDROID_NDK_API_MIN = { 10: 3, 19: 16, 20: 16, 31: 21 } # minimal API level ndk revision supports
 ANDROID_64BIT_API_MIN = 21 # minimal API level that supports 64-bit targets
 
@@ -304,8 +305,10 @@ class Android:
 
 		if self.is_clang() or self.is_host():
 			linkflags += ['-fuse-ld=lld']
+			if self.ndk_rev >= 21:
+				linkflags += ['-nostdlib++']
 
-		linkflags += ['-Wl,--hash-style=both','-Wl,--no-undefined']
+		linkflags += ['-Wl,--hash-style=both', '-Wl,--no-undefined']
 		return linkflags
 
 	def ldflags(self):
@@ -369,6 +372,17 @@ def configure(conf):
 			]
 			conf.env.LDFLAGS += ['-lgnustl_static']
 
+		if android.ndk_rev >= 21:
+			conf.env.STLIB += ['c++_static', 'c++abi']
+			rt_arch = 'arm' if android.is_arm() else android.arch
+			builtins_name = 'libclang_rt.builtins-%s-android.a' % rt_arch
+			builtins = glob.glob(os.path.join(android.gen_gcc_toolchain_path(), 'lib', 'clang', '*', 'lib', 'linux', builtins_name))
+			if builtins:
+				conf.env.LINKFLAGS += ['-Wl,--exclude-libs,libc++_static.a:libc++abi.a:%s' % builtins_name]
+				conf.env.STLIBPATH += [os.path.dirname(builtins[0])]
+				conf.env.STLIB += [':' + os.path.basename(builtins[0])]
+
+
 		conf.env.HAVE_M = True
 		if android.is_hardfp():
 			conf.env.LIB_M = ['m_hard']
@@ -396,8 +410,7 @@ def post_compiler_cxx_configure(conf):
 	conf.msg('Target binfmt', conf.env.DEST_BINFMT)
 
 	if conf.options.ANDROID_OPTS:
-		if conf.android.ndk_rev >= 19:
-			conf.env.CXXFLAGS_cxxshlib += ['-static-libstdc++']
+		if 19 <= conf.android.ndk_rev <= 20:
 			conf.env.LDFLAGS_cxxshlib += ['-static-libstdc++']
 	return
 
