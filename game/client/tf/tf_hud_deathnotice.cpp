@@ -146,23 +146,24 @@ void CTFHudDeathNotice::OnGameEvent( IGameEvent *event, DeathNoticeItem &msg )
 			// mentioning that
 			int iKillerID = engine->GetPlayerForUserID( event->GetInt( "attacker" ) );
 			int iVictimID = engine->GetPlayerForUserID( event->GetInt( "userid" ) );
-		
-			if ( event->GetInt( "dominated" ) > 0 )
+			int iDeathFlags = event->GetInt( "death_flags" );
+
+			if ( iDeathFlags & TF_DEATH_DOMINATION )
 			{
 				AddAdditionalMsg( iKillerID, iVictimID, "#Msg_Dominating" );
 				PlayRivalrySounds( iKillerID, iVictimID, TF_DEATH_DOMINATION );
 			}
-			if ( event->GetInt( "assister_dominated" ) > 0 && ( iAssisterID > 0 ) )
+			if ( ( iDeathFlags & TF_DEATH_ASSISTER_DOMINATION ) && iAssisterID > 0 )
 			{
 				AddAdditionalMsg( iAssisterID, iVictimID, "#Msg_Dominating" );
 				PlayRivalrySounds( iAssisterID, iVictimID, TF_DEATH_DOMINATION );
 			}
-			if ( event->GetInt( "revenge" ) > 0 ) 
+			if ( iDeathFlags & TF_DEATH_REVENGE )
 			{
 				AddAdditionalMsg( iKillerID, iVictimID, "#Msg_Revenge" );
 				PlayRivalrySounds( iKillerID, iVictimID, TF_DEATH_REVENGE );
 			}
-			if ( event->GetInt( "assister_revenge" ) > 0 && ( iAssisterID > 0 ) ) 
+			if ( ( iDeathFlags & TF_DEATH_ASSISTER_REVENGE ) && iAssisterID > 0 ) 
 			{
 				AddAdditionalMsg( iAssisterID, iVictimID, "#Msg_Revenge" );
 				PlayRivalrySounds( iAssisterID, iVictimID, TF_DEATH_REVENGE );

@@ -2058,25 +2058,10 @@ void CTFGameRules::DeathNotice( CBasePlayer *pVictim, const CTakeDamageInfo &inf
 		event->SetInt( "damagebits", info.GetDamageType() );
 		event->SetInt( "customkill", info.GetDamageCustom() );
 		event->SetInt( "priority", 7 );	// HLTV event priority, not transmitted
-		if ( pTFPlayerVictim->GetDeathFlags() & TF_DEATH_DOMINATION )
-		{
-			event->SetInt( "dominated", 1 );
-		}
-		if ( pTFPlayerVictim->GetDeathFlags() & TF_DEATH_ASSISTER_DOMINATION )
-		{
-			event->SetInt( "assister_dominated", 1 );
-		}
-		if ( pTFPlayerVictim->GetDeathFlags() & TF_DEATH_REVENGE )
-		{
-			event->SetInt( "revenge", 1 );
-		}
-		if ( pTFPlayerVictim->GetDeathFlags() & TF_DEATH_ASSISTER_REVENGE )
-		{
-			event->SetInt( "assister_revenge", 1 );
-		}
+		event->SetInt( "death_flags", pTFPlayerVictim->GetDeathFlags() );
 
 		gameeventmanager->FireEvent( event );
-	}		
+	}
 }
 
 void CTFGameRules::ClientDisconnected( edict_t *pClient )
