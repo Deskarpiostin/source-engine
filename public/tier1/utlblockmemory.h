@@ -137,10 +137,21 @@ CUtlBlockMemory<T,I>::~CUtlBlockMemory()
 template< class T, class I >
 void CUtlBlockMemory<T,I>::Swap( CUtlBlockMemory< T, I > &mem )
 {
-	this->swap( m_pMemory, mem.m_pMemory );
-	this->swap( m_nBlocks, mem.m_nBlocks );
-	this->swap( m_nIndexMask, mem.m_nIndexMask );
-	this->swap( m_nIndexShift, mem.m_nIndexShift );
+	T **pMemory = m_pMemory;
+	m_pMemory = mem.m_pMemory;
+	mem.m_pMemory = pMemory;
+
+	int nBlocks = m_nBlocks;
+	m_nBlocks = mem.m_nBlocks;
+	mem.m_nBlocks = nBlocks;
+
+	int nIndexMask = m_nIndexMask;
+	m_nIndexMask = mem.m_nIndexMask;
+	mem.m_nIndexMask = nIndexMask;
+
+	int nIndexShift = m_nIndexShift;
+	m_nIndexShift = mem.m_nIndexShift;
+	mem.m_nIndexShift = nIndexShift;
 }
 
 
