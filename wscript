@@ -520,14 +520,39 @@ def configure(conf):
 		flags += ['-pthread']
 
 	if conf.env.DEST_OS == 'android':
+		linkflags += [
+			'-Wl,--wrap=freopen',
+			'-Wl,--wrap=access',
+			'-Wl,--wrap=stat',
+			'-Wl,--wrap=lstat',
+			'-Wl,--wrap=scandir',
+			'-Wl,--wrap=opendir',
+			'-Wl,--wrap=chmod',
+			'-Wl,--wrap=chown',
+			'-Wl,--wrap=lchown',
+			'-Wl,--wrap=symlink',
+			'-Wl,--wrap=link',
+			'-Wl,--wrap=mknod',
+			'-Wl,--wrap=mount',
+			'-Wl,--wrap=unlink',
+			'-Wl,--wrap=mkfifo',
+			'-Wl,--wrap=rename',
+			'-Wl,--wrap=utime',
+			'-Wl,--wrap=utimes',
+			'-Wl,--wrap=realpath',
+			'-Wl,--wrap=mkdir',
+			'-Wl,--wrap=rmdir'
+		]
 		flags += [
+			'-L'+os.path.abspath('.')+'/lib/android/'+conf.env.DEST_CPU,
 			'-I'+os.path.abspath('.')+'/thirdparty/curl/include',
 			'-I'+os.path.abspath('.')+'/thirdparty/SDL',
 			'-I'+os.path.abspath('.')+'/thirdparty/openal-soft/include/',
 			'-I'+os.path.abspath('.')+'/thirdparty/fontconfig',
 			'-I'+os.path.abspath('.')+'/thirdparty/freetype/include',
 			'-llog',
-			'-lz'
+			'-lz',
+			'-fPIC',
 		]
 
 		flags += ['-funwind-tables', '-g']
@@ -620,7 +645,11 @@ def configure(conf):
 	conf.env.append_unique('CFLAGS', cflags)
 	conf.env.append_unique('CXXFLAGS', cxxflags)
 	conf.env.append_unique('LINKFLAGS', linkflags)
-	conf.env.append_unique('INCLUDES', [os.path.abspath('common/')])
+	conf.env.append_unique('INCLUDES', [
+		os.path.abspath('common/'),
+		os.path.abspath('build/generated_proto'),
+		os.path.abspath('thirdparty/protobuf-2.6.1/src')
+	])
 
 	check_deps( conf )
 

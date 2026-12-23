@@ -202,8 +202,17 @@ enum CastVote
 #define HIDEHUD_INVEHICLE			( 1<<10 )
 #define HIDEHUD_BONUS_PROGRESS		( 1<<11 )	// Hide bonus progress display (for bonus map challenges)
 
-#define HIDEHUD_BITCOUNT			12
-
+#if defined( TF_DLL ) || defined( TF_CLIENT_DLL )
+#define HIDEHUD_BUILDING_STATUS             ( 1<<12 )	// Hide Engineer building status
+#define HIDEHUD_CLOAK_AND_FEIGN              ( 1<<13 )	// Hide item effect meter
+#define HIDEHUD_PIPES_AND_CHARGE             ( 1<<14 )	// Hide Demoman HUD
+#define HIDEHUD_METAL                        ( 1<<15 )	// Hide metal/account HUD
+#define HIDEHUD_TARGET_ID                    ( 1<<16 )	// Hide target ID
+#define HIDEHUD_MATCH_STATUS                 ( 1<<17 )	// Hide match status
+#define HIDEHUD_BITCOUNT                     18
+#else
+#define HIDEHUD_BITCOUNT                     12
+#endif
 //===================================================================================================================
 // suit usage bits
 #define bits_SUIT_DEVICE_SPRINT		0x00000001
@@ -226,9 +235,12 @@ enum CastVote
 //Since this is decided by the gamerules (and it can be whatever number as long as its less than MAX_PLAYERS).
 #if defined( CSTRIKE_DLL )
 	#define MAX_PLAYERS				65  // Absolute max players supported
+#elif defined( TF_DLL ) || defined( TF_CLIENT_DLL ) || defined( HL2MP )
+	#define MAX_PLAYERS				101 // Absolute max players supported
 #else
 	#define MAX_PLAYERS				33  // Absolute max players supported
 #endif
+#define MAX_PLAYERS_ARRAY_SAFE (MAX_PLAYERS + 1)
 
 #define MAX_PLACE_NAME_LENGTH		18
 

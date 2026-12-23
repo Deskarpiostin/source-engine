@@ -13,6 +13,7 @@
 
 #include "tier0/fasttimer.h"
 #include "tier1/utlpriorityqueue.h"
+#include "gcsdk_types.h"
 #include "job.h"
 #include "workthreadpool.h"
 class GCConVar;
@@ -140,26 +141,6 @@ public:
 	//called by a job that has just been started to place itself on the yield queue instead of running
 	void AddDelayedJobToYieldList( CJob &job );
 
-#ifdef GC
-	// resumes the specified job if it is, in fact, waiting for a SQL query to return
-	bool BResumeSQLJob( JobID_t jobID );
-
-	// yields waiting for a query response
-	bool BYieldingRunQuery( CJob &job, CGCSQLQueryGroup *pQueryGroup, ESchemaCatalog eSchemaCatalog );
-
-	// SQL profiling
-	enum ESQLProfileSort
-	{
-		k_ESQLProfileSortTotalTime,
-		k_ESQLProfileSortTotalCount,
-		k_ESQLProfileSortAvgTime,
-		k_ESQLProfileSortName
-	};
-
-	void StartSQLProfiling();
-	void StopSQLProfiling();
-	void DumpSQLProfile( ESQLProfileSort eSort );
-#endif
 
 	// returns true if we're running any jobs of the specified name
 	// slow to call if lots of jobs are running, should only be used by tests
@@ -301,7 +282,7 @@ private:
 	friend void Job_RegisterJobType( const JobType_t *pJobType );
 
 	JobID_t m_unNextJobID;
-	uint m_unFrameFuncThreadID; // the thread is JobMgr is working in
+	ThreadId_t m_unFrameFuncThreadID; // the thread is JobMgr is working in
 	bool m_bProfiling;
 	bool m_bIsShuttingDown;
 	int m_cErrorsToReport;
@@ -309,33 +290,6 @@ private:
 	CUtlMap<MsgType_t, int, int> m_mapOrphanMessages;
 	CUtlMemory<unsigned char> g_memMainDebugInfo;
 
-#ifdef GC
-	// sql profiling
-	bool m_bSQLProfiling;
-	CFastTimer	m_sqlTimer;
-	
-	struct PendingSQLJob_t
-	{
-		int64 m_nStartMicrosec;
-		int32 m_iBucket;
-	};
-
-	struct SQLProfileBucket_t
-	{
-		int64 m_nTotalMicrosec;
-		uint32 m_unCount;
-	};
-
-	CUtlHashMapLarge<GID_t, PendingSQLJob_t> m_mapSQLQueriesInFlight;
-	CUtlDict<SQLProfileBucket_t> m_dictSQLBuckets;
-
-	struct SQLProfileCtx_t
-	{
-		ESQLProfileSort m_eSort;
-		CUtlDict<SQLProfileBucket_t> *pdictBuckets;
-	};
-	static int SQLProfileSortFunc( void *pCtx, const int *lhs, const int *rhs );
-#endif
 
 #ifdef DEBUG_JOB_LIST
 	// static job debug list
@@ -369,7 +323,7 @@ inline void Job_SetJobType( CJob &job, const JobType_t *pJobType )
 //-----------------------------------------------------------------------------
 #define GC_REG_JOB( parentclass, jobclass, jobname, msg, servertype ) \
 	GCSDK::CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ); \
-	static const GCSDK::JobType_t g_JobType_##jobclass = { jobname, (GCSDK::MsgType_t)msg, servertype, (GCSDK::JobCreationFunc_t)CreateJob_##jobclass }; \
+	static const GCSDK::JobType_t g_JobType_##jobclass = { jobname, (GCSDK::MsgType_t)msg, servertype, (GCSDK::JobCreationFunc_t)CreateJob_##jobclass, jobclass::k_eMsgFormat }; \
 	GCSDK::CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ) \
 	{ \
 		GCSDK::CJob *job = GCSDK::CJob::AllocateJob<jobclass>( pParent ); \
@@ -398,7 +352,7 @@ inline void Job_SetJobType( CJob &job, const JobType_t *pJobType )
 //-----------------------------------------------------------------------------
 #define REG_WEBAPI_JOB( parentclass, jobclass, jobname, servertype ) \
 	CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ); \
-	static const JobType_t g_JobType_##jobclass = { jobname, k_EGCMsgInvalid, servertype, (JobCreationFunc_t)CreateJob_##jobclass }; \
+	static const JobType_t g_JobType_##jobclass = { jobname, k_EGCMsgInvalid, servertype, (JobCreationFunc_t)CreateJob_##jobclass, jobclass::k_eMsgFormat }; \
 	CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ) \
 { \
 	CJob *job = CJob::AllocateJob<jobclass>( pParent ); \

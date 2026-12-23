@@ -19,6 +19,7 @@
 #include "particle_parse.h"
 #include "KeyValues.h"
 #include "time.h"
+#include "steam/steam_api.h"
 
 #ifdef USES_ECON_ITEMS
 	#include "econ_item_constants.h"
@@ -40,6 +41,26 @@ bool NPC_CheckBrushExclude( CBaseEntity *pEntity, CBaseEntity *pBrush );
 
 ConVar r_visualizetraces( "r_visualizetraces", "0", FCVAR_CHEAT );
 ConVar developer("developer", "0", 0, "Set developer message level." ); // developer mode
+
+// Steam universe and decimal SteamID helpers used by TF2 UI code.
+EUniverse GetUniverse()
+{
+	if ( !GetSteamUtils() )
+		return k_EUniverseInvalid;
+
+	static EUniverse steamUniverse = GetSteamUtils()->GetConnectedUniverse();
+	return steamUniverse;
+}
+
+CSteamID SteamIDFromDecimalString( const char *pszUint64InDecimal )
+{
+	uint64 ulSteamID = 0;
+	if ( sscanf( pszUint64InDecimal, "%llu", &ulSteamID ) )
+		return CSteamID( ulSteamID );
+
+	Assert( false );
+	return CSteamID();
+}
 
 float UTIL_VecToYaw( const Vector &vec )
 {

@@ -18,10 +18,6 @@ games = {
 	'cstrike': ['server_base.vpc', 'server_cstrike.vpc', 'nav_mesh.vpc'],
 	'dod': ['server_base.vpc', 'server_dod.vpc'],
 	'tf': [
-		'server_base.vpc',
-		'server_econ_base.vpc',
-		'tf/tf_gcmessages_include.vpc',
-		'nav_mesh.vpc',
 		'server_tf.vpc'
 	]
 }
@@ -39,7 +35,9 @@ def configure(conf):
 		conf.fatal("Couldn't find game: ", game)
 
 def build(bld):
-	game = vpc_parser.parse_vpcs( bld.env, games[bld.env.GAMES], '../..' )
+	sdk = bld.env.GAMES == 'tf'
+	game = vpc_parser.parse_vpcs(bld.env, games[bld.env.GAMES], '../..',
+		sdk=sdk, conditionals=['TF', 'SOURCESDK'] if sdk else [])
 
 	includes = [
 		'.',

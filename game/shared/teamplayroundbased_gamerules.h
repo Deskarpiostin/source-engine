@@ -230,10 +230,10 @@ public:
 	float GetRoundRestartTime( void ) { return m_flRestartRoundTime; }
 
 	//Arena Mode
-	virtual bool	IsInArenaMode( void ) { return false; }
+	virtual bool IsInArenaMode( void ) const { return false; }
 
 	//Koth Mode
-	virtual bool	IsInKothMode( void ) { return false; }
+	virtual bool IsInKothMode( void ) const { return false; }
 
 	//Training Mode
 	virtual bool	IsInTraining( void ) { return false; }
@@ -242,7 +242,8 @@ public:
 	void SetMultipleTrains( bool bMultipleTrains ){ m_bMultipleTrains = bMultipleTrains; }
 	bool HasMultipleTrains( void ){ return m_bMultipleTrains; }
 
-	virtual int		GetBonusRoundTime( void );
+	virtual int GetBonusRoundTime( bool bGameOver = false );
+	int GetRoundsPlayed( void ) const { return m_nRoundsPlayed; }
 
 #if defined(TF_CLIENT_DLL) || defined(TF_DLL)
 
@@ -367,7 +368,6 @@ public:
 	bool PlayThrottledAlert( int iTeam, const char *sound, float fDelayBeforeNext );
 
 	void BroadcastSound( int iTeam, const char *sound, int iAdditionalSoundFlags = 0 );
-	int GetRoundsPlayed( void ) { return m_nRoundsPlayed; }
 
 	virtual void RecalculateControlPointState( void ){ return; }
 
@@ -509,8 +509,6 @@ protected:
 
 	float						m_flRoundStartTime;		// time the current round started
 	float						m_flNewThrottledAlertTime;		// time that we can play another throttled alert
-
-	int							m_nRoundsPlayed;
 	bool						m_bUseAddScoreAnim;
 
 	gamerules_roundstate_t		m_prevState;
@@ -558,7 +556,8 @@ protected:
 	CNetworkArray( float,		m_flNextRespawnWave, MAX_TEAMS );		// Minor waste, but cleaner code
 	CNetworkArray( bool,		m_bTeamReady, MAX_TEAMS );
 	CNetworkVar( bool, m_bStopWatch );
-	CNetworkVar( bool, m_bMultipleTrains ); // two trains in this map?
+	CNetworkVar( bool, m_bMultipleTrains );
+	CNetworkVar( int, m_nRoundsPlayed ); // two trains in this map?
 	CNetworkArray( bool,		m_bPlayerReady, MAX_PLAYERS );
 	
 public:

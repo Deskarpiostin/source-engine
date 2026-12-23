@@ -11,6 +11,7 @@
 #endif
 
 #include "hud.h"
+#include "inputsystem/InputEnums.h"
 #include "hud_element_helper.h"
 #include "networkvar.h"
 #include "GameEventListener.h"
@@ -53,6 +54,7 @@ public:
 	virtual bool				ShouldDraw( void );
 
 	virtual bool				IsActive( void ) { return m_bActive; };
+	virtual GameActionSet_t GetPreferredActionSet() { return GAME_ACTION_SET_NONE; }
 	virtual void				SetActive( bool bActive );
 
 	// Hidden bits. 

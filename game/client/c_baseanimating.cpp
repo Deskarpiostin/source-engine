@@ -678,6 +678,8 @@ C_BaseAnimating::C_BaseAnimating() :
 	m_builtRagdoll = false;
 	m_hitboxBoneCacheHandle = 0;
 	m_nHitboxSet = 0;
+	m_bInitModelEffects = false;
+	m_bHasAttachedParticles = false;
 
 	int i;
 	for ( i = 0; i < ARRAYSIZE( m_flEncodedController ); i++ )
@@ -1227,6 +1229,8 @@ void C_BaseAnimating::InitModelEffects( void )
 {
 	m_bInitModelEffects = true;
 	TermRopes();
+	ParticleProp()->StopParticlesInvolving( this );
+	m_bHasAttachedParticles = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -1310,6 +1314,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 					#endif
 					// Spawn the particle effect
 					ParticleProp()->Create( pszParticleEffect, (ParticleAttachment_t)iAttachType, iAttachment );
+					m_bHasAttachedParticles = true;
 				}
 			}
 		}
@@ -3049,6 +3054,25 @@ void C_BaseAnimating::InvalidateBoneCaches()
 bool C_BaseAnimating::ShouldDraw()
 {
 	return !IsDynamicModelLoading() && BaseClass::ShouldDraw();
+}
+
+void C_BaseAnimating::UpdateVisibility()
+{
+	BaseClass::UpdateVisibility();
+
+	if ( ShouldDraw() )
+	{
+		if ( !m_bInitModelEffects )
+		{
+			InitModelEffects();
+		}
+	}
+	else if ( m_bHasAttachedParticles )
+	{
+		ParticleProp()->StopParticlesInvolving( this );
+		m_bHasAttachedParticles = false;
+		m_bInitModelEffects = false;
+	}
 }
 
 ConVar r_drawothermodels( "r_drawothermodels", "1", FCVAR_CHEAT, "0=Off, 1=Normal, 2=Wireframe" );

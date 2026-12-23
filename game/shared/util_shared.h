@@ -17,6 +17,7 @@
 #include "engine/IEngineTrace.h"
 #include "engine/IStaticPropMgr.h"
 #include "shared_classnames.h"
+#include "steam/steamuniverse.h"
 
 #ifdef CLIENT_DLL
 #include "cdll_client_int.h"
@@ -31,9 +32,13 @@
 //-----------------------------------------------------------------------------
 class CGameTrace;
 class CBasePlayer;
+class CSteamID;
 typedef CGameTrace trace_t;
 
 extern ConVar developer;	// developer mode
+
+EUniverse GetUniverse();
+CSteamID SteamIDFromDecimalString( const char *pszUint64InDecimal );
 
 
 //-----------------------------------------------------------------------------
