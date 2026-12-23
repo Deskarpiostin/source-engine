@@ -18,14 +18,15 @@ from waflib.Tools import c_config
 from collections import OrderedDict
 import os
 import sys
+import glob
 
 ANDROID_NDK_ENVVARS = ['ANDROID_NDK_HOME', 'ANDROID_NDK']
-ANDROID_NDK_SUPPORTED = [10, 19, 20]
+ANDROID_NDK_SUPPORTED = [10, 19, 20, 31]
 ANDROID_NDK_HARDFP_MAX = 11 # latest version that supports hardfp
 ANDROID_NDK_GCC_MAX = 17 # latest NDK that ships with GCC
 ANDROID_NDK_UNIFIED_SYSROOT_MIN = 15
 ANDROID_NDK_SYSROOT_FLAG_MAX = 19 # latest NDK that need --sysroot flag
-ANDROID_NDK_API_MIN = { 10: 3, 19: 16, 20: 16 } # minimal API level ndk revision supports
+ANDROID_NDK_API_MIN = { 10: 3, 19: 16, 20: 16, 31: 23 } # minimal API level ndk revision supports
 ANDROID_64BIT_API_MIN = 21 # minimal API level that supports 64-bit targets
 
 # This class does support ONLY r10e and r19c/r20 NDK
@@ -85,7 +86,7 @@ class Android:
 			self.api = ANDROID_NDK_API_MIN[self.ndk_rev]
 			Logs.warn('API level automatically was set to %d due to NDK support' % self.api)
 
-		if self.is_arm64() or self.is_amd64() and self.api < ANDROID_64BIT_API_MIN:
+		if (self.is_arm64() or self.is_amd64()) and self.api < ANDROID_64BIT_API_MIN:
 			self.api = ANDROID_64BIT_API_MIN
 			Logs.warn('API level for 64-bit target automatically was set to %d' % self.api)
 
@@ -150,14 +151,27 @@ class Android:
 		return self.arch
 
 	def gen_host_toolchain(self):
-		# With host toolchain we don't care about OS
-		# so just download NDK for Linux x86_64
 		if self.is_host():
-			return 'linux-x86_64'
+			prebuilt = os.path.join(self.ndk_home, 'toolchains', 'llvm', 'prebuilt')
+
+			if sys.platform.startswith('linux'):
+				machine = os.uname().machine.lower()
+				if machine in ('aarch64', 'arm64'):
+					candidates = ['linux-arm64', 'linux-x86_64']
+				else:
+					candidates = ['linux-x86_64']
+			else:
+				candidates = []
+
+			for candidate in candidates:
+				if os.path.isdir(os.path.join(prebuilt, candidate)):
+					return candidate
+
+				self.ctx.fatal('No compatible NDK host toolchain found in %s' % prebuilt)
 
 		if sys.platform.startswith('win32') or sys.platform.startswith('cygwin'):
 			osname = 'windows'
-		elif sys.platform.startswith('darwin'):
+		if sys.platform.startswith('darwin'):
 			osname = 'darwin'
 		elif sys.platform.startswith('linux'):
 			osname = 'linux'
@@ -166,7 +180,8 @@ class Android:
 
 		if sys.maxsize > 2**32:
 			arch = 'x86_64'
-		else: arch = 'x86'
+		else:
+			arch = 'x86'
 
 		return '%s-%s' % (osname, arch)
 
@@ -213,6 +228,8 @@ class Android:
 
 	def system_stl(self):
 		# TODO: proper STL support
+		if self.ndk_rev >= 21:
+			return []
 		return [
 			#os.path.abspath(os.path.join(self.ndk_home, 'sources', 'cxx-stl', 'system', 'include')),
 			os.path.abspath(os.path.join(self.ndk_home, 'sources', 'android', 'support', 'include'))
@@ -229,7 +246,9 @@ class Android:
 		return os.path.abspath(os.path.join(self.ndk_home, path))
 
 	def sysroot(self):
-		if self.ndk_rev >= ANDROID_NDK_UNIFIED_SYSROOT_MIN:
+		if self.ndk_rev >= 21:
+			return os.path.abspath(os.path.join(self.gen_gcc_toolchain_path(), 'sysroot'))
+		elif self.ndk_rev >= ANDROID_NDK_UNIFIED_SYSROOT_MIN:
 			return os.path.abspath(os.path.join(self.ndk_home, 'sysroot'))
 		else:
 			return self.libsysroot()
@@ -237,14 +256,7 @@ class Android:
 	def cflags(self, cxx = False):
 		cflags = []
 
-		if self.ndk_rev <= ANDROID_NDK_SYSROOT_FLAG_MAX:
-			cflags += ['--sysroot=%s' % (self.sysroot())]
-		else:
-			if self.is_host():
-				cflags += [
-					'--sysroot=%s/sysroot' % (self.gen_gcc_toolchain_path()),
-					'-isystem', '%s/usr/include/' % (self.sysroot())
-				]
+		cflags += ['--sysroot=%s' % (self.sysroot())]
 
 		cflags += ['-I%s'%i for i in self.system_stl()]+['-DANDROID', '-D__ANDROID__']
 
@@ -283,7 +295,7 @@ class Android:
 	# they go before object list
 	def linkflags(self):
 		linkflags = []
-		if self.is_host():
+		if self.is_host() and self.ndk_rev <= 20:
 			linkflags += ['--gcc-toolchain=%s' % self.gen_gcc_toolchain_path()]
 
 		if self.ndk_rev <= ANDROID_NDK_SYSROOT_FLAG_MAX:
@@ -293,8 +305,10 @@ class Android:
 
 		if self.is_clang() or self.is_host():
 			linkflags += ['-fuse-ld=lld']
+			if self.ndk_rev >= 21:
+				linkflags += ['-nostdlib++']
 
-		linkflags += ['-Wl,--hash-style=both','-Wl,--no-undefined']
+		linkflags += ['-Wl,--hash-style=both', '-Wl,--no-undefined']
 		return linkflags
 
 	def ldflags(self):
@@ -303,7 +317,10 @@ class Android:
 			ldflags += ['-lgcc']
 
 		if self.is_clang() or self.is_host():
-			ldflags += ['-stdlib=libstdc++']
+			if self.ndk_rev >= 21:
+				ldflags += ['-stdlib=libc++']
+			else:
+				ldflags += ['-stdlib=libstdc++']
 		if self.is_arm():
 			if self.arch == 'armeabi-v7a':
 				ldflags += ['-march=armv7-a']
@@ -345,12 +362,26 @@ def configure(conf):
 		conf.env.CXXFLAGS += android.cflags(True)
 		conf.env.LINKFLAGS += android.linkflags()
 		conf.env.LDFLAGS += android.ldflags()
-		conf.env.INCLUDES += [
-			os.path.abspath(os.path.join(android.ndk_home, 'sources', 'cxx-stl', 'gnu-libstdc++', '4.9', 'include')),
-			os.path.abspath(os.path.join(android.ndk_home, 'sources', 'cxx-stl', 'gnu-libstdc++', '4.9', 'libs', stlarch, 'include'))
-		]
-		conf.env.STLIBPATH += [os.path.abspath(os.path.join(android.ndk_home, 'sources','cxx-stl','gnu-libstdc++','4.9','libs',stlarch))]
-		conf.env.LDFLAGS += ['-lgnustl_static']
+		if android.ndk_rev <= 20:
+			conf.env.INCLUDES += [
+				os.path.abspath(os.path.join(android.ndk_home, 'sources', 'cxx-stl', 'gnu-libstdc++', '4.9', 'include')),
+				os.path.abspath(os.path.join(android.ndk_home, 'sources', 'cxx-stl', 'gnu-libstdc++', '4.9', 'libs', stlarch, 'include'))
+			]
+			conf.env.STLIBPATH += [
+				os.path.abspath(os.path.join(android.ndk_home, 'sources', 'cxx-stl', 'gnu-libstdc++', '4.9', 'libs', stlarch))
+			]
+			conf.env.LDFLAGS += ['-lgnustl_static']
+
+		if android.ndk_rev >= 21:
+			conf.env.STLIB += ['c++_static', 'c++abi']
+			rt_arch = 'arm' if android.is_arm() else android.arch
+			builtins_name = 'libclang_rt.builtins-%s-android.a' % rt_arch
+			builtins = glob.glob(os.path.join(android.gen_gcc_toolchain_path(), 'lib', 'clang', '*', 'lib', 'linux', builtins_name))
+			if builtins:
+				conf.env.LINKFLAGS += ['-Wl,--exclude-libs,libc++_static.a:libc++abi.a:%s' % builtins_name]
+				conf.env.STLIBPATH += [os.path.dirname(builtins[0])]
+				conf.env.STLIB += [':' + os.path.basename(builtins[0])]
+
 
 		conf.env.HAVE_M = True
 		if android.is_hardfp():
@@ -379,8 +410,7 @@ def post_compiler_cxx_configure(conf):
 	conf.msg('Target binfmt', conf.env.DEST_BINFMT)
 
 	if conf.options.ANDROID_OPTS:
-		if conf.android.ndk_rev == 19:
-			conf.env.CXXFLAGS_cxxshlib += ['-static-libstdc++']
+		if 19 <= conf.android.ndk_rev <= 20:
 			conf.env.LDFLAGS_cxxshlib += ['-static-libstdc++']
 	return
 
