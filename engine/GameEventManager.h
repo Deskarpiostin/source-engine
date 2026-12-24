@@ -62,15 +62,24 @@ public:
 	bool  IsLocal() const;
 	bool  IsReliable() const;
 
-	bool  GetBool( const char *keyName = NULL, bool defaultValue = false );
-	int   GetInt( const char *keyName = NULL, int defaultValue = 0 );
-	float GetFloat( const char *keyName = NULL, float defaultValue = 0.0f );
-	const char *GetString( const char *keyName = NULL, const char *defaultValue = "" );
+	bool  GetBool( const char *keyName = NULL, bool defaultValue = false ) const;
+	int   GetInt( const char *keyName = NULL, int defaultValue = 0 ) const;
+	float GetFloat( const char *keyName = NULL, float defaultValue = 0.0f ) const;
+	const char *GetString( const char *keyName = NULL, const char *defaultValue = "" ) const;
 
 	void SetBool( const char *keyName, bool value );
 	void SetInt( const char *keyName, int value );
 	void SetFloat( const char *keyName, float value );
 	void SetString( const char *keyName, const char *value );
+
+	uint64 GetUint64( const char *keyName = NULL, uint64 defaultValue = 0 ) const;
+	const wchar_t *GetWString( const char *keyName = NULL, const wchar_t *defaultValue = L"" ) const;
+	const void *GetPtr( const char *keyName = NULL ) const;
+	void SetUint64( const char *keyName, uint64 value );
+	void SetWString( const char *keyName, const wchar_t *value );
+	void SetPtr( const char *keyName, const void *value );
+	bool ForEventData( IGameEventVisitor2 *visitor ) const;
+	KeyValues *GetDataKeys() const { return m_pDataKeys; }
 	
 	CGameEventDescriptor	*m_pDescriptor;
 	KeyValues				*m_pDataKeys;

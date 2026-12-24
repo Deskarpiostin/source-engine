@@ -14,6 +14,9 @@
 #include "decals.h"
 #include "coordsize.h"
 #include "rumble_shared.h"
+#ifdef CLIENT_DLL
+#include "prediction.h"
+#endif
 
 #if defined(HL2_DLL) || defined(HL2_CLIENT_DLL)
 	#include "hl_movedata.h"
@@ -50,16 +53,12 @@ ConVar xc_uncrouch_on_jump( "xc_uncrouch_on_jump", "1", FCVAR_ARCHIVE, "Uncrouch
 ConVar player_limit_jump_speed( "player_limit_jump_speed", "1", FCVAR_REPLICATED );
 #endif
 
+ConVar sv_wallbug( "sv_wallbug", "0", FCVAR_REPLICATED );
+
 // option_duck_method is a carrier convar. Its sole purpose is to serve an easy-to-flip
 // convar which is ONLY set by the X360 controller menu to tell us which way to bind the
 // duck controls. Its value is meaningless anytime we don't have the options window open.
 ConVar option_duck_method("option_duck_method", "1", FCVAR_REPLICATED|FCVAR_ARCHIVE );// 0 = HOLD to duck, 1 = Duck is a toggle
-
-#ifdef STAGING_ONLY
-#ifdef CLIENT_DLL
-ConVar debug_latch_reset_onduck( "debug_latch_reset_onduck", "1", FCVAR_CHEAT );
-#endif
-#endif
 
 // [MD] I'll remove this eventually. For now, I want the ability to A/B the optimizations.
 bool g_bMovementOptimizations = true;
@@ -518,7 +517,7 @@ void CGameMovement::DiffPrint( char const *fmt, ... )
 #endif // !PREDICTION_ERROR_CHECK_LEVEL
 
 #ifndef _XBOX
-void COM_Log( char *pszFile, const char *fmt, ...)
+void COM_Log( const char *pszFile, const char *fmt, ...)
 {
 	va_list		argptr;
 	char		string[1024];
@@ -792,7 +791,7 @@ CBaseHandle CGameMovement::TestPlayerPosition( const Vector& pos, int collisionG
 	}
 	else
 	{	
-		return INVALID_EHANDLE_INDEX;
+		return INVALID_EHANDLE;
 	}
 }
 
@@ -920,10 +919,9 @@ void CBasePlayer::UpdateWetness()
 //-----------------------------------------------------------------------------
 void CGameMovement::CategorizeGroundSurface( trace_t &pm )
 {
-	IPhysicsSurfaceProps *physprops = MoveHelper()->GetSurfaceProps();
 	player->m_surfaceProps = pm.surface.surfaceProps;
-	player->m_pSurfaceData = physprops->GetSurfaceData( player->m_surfaceProps );
-	physprops->GetPhysicsProperties( player->m_surfaceProps, NULL, NULL, &player->m_surfaceFriction, NULL );
+	player->m_pSurfaceData = MoveHelper()->GetSurfaceProps()->GetSurfaceData( player->m_surfaceProps );
+	MoveHelper()->GetSurfaceProps()->GetPhysicsProperties( player->m_surfaceProps, NULL, NULL, &player->m_surfaceFriction, NULL );
 	
 	// HACKHACK: Scale this to fudge the relationship between vphysics friction values and player friction values.
 	// A value of 0.8f feels pretty normal for vphysics, whereas 1.0f is normal for players.
@@ -1200,6 +1198,7 @@ void CGameMovement::FinishTrackPredictionErrors( CBasePlayer *pPlayer )
 void CGameMovement::FinishMove( void )
 {
 	mv->m_nOldButtons = mv->m_nButtons;
+	mv->m_flOldForwardMove = mv->m_flForwardMove;
 }
 
 #define PUNCH_DAMPING		9.0f		// bigger number makes the response more damped, smaller is less damped
@@ -2147,7 +2146,7 @@ void CGameMovement::FullObserverMove( void )
 {
 	int mode = player->GetObserverMode();
 
-	if ( mode == OBS_MODE_IN_EYE || mode == OBS_MODE_CHASE )
+	if ( mode == OBS_MODE_IN_EYE || mode == OBS_MODE_CHASE || mode == OBS_MODE_POI )
 	{
 		CBaseEntity * target = player->GetObserverTarget();
 
@@ -2557,7 +2556,7 @@ void CGameMovement::FullLadderMove()
 // Purpose: 
 // Output : int
 //-----------------------------------------------------------------------------
-int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
+int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, float flSlideMultiplier /* = 0.f */ )
 {
 	int			bumpcount, numbumps;
 	Vector		dir;
@@ -2583,16 +2582,31 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 	allFraction = 0;
 	time_left = gpGlobals->frametime;   // Total time for this movement operation.
 
+	const bool bAllowWallbugs = sv_wallbug.GetBool();
+	const bool bIsInAir = player->GetGroundEntity() == NULL;
+	const float flLen = Max( 1.0f, primal_velocity.Length() );
+
 	new_velocity.Init();
 
 	for (bumpcount=0 ; bumpcount < numbumps; bumpcount++)
 	{
-		if ( mv->m_vecVelocity.Length() == 0.0 )
+		const float flSpeed = mv->m_vecVelocity.Length();
+		if ( flSpeed == 0.0f )
 			break;
 
 		// Assume we can move all the way from the current origin to the
 		//  end point.
 		VectorMA( mv->GetAbsOrigin(), time_left, mv->m_vecVelocity, end );
+
+		if ( !bAllowWallbugs )
+		{
+			// sometimes this computation ends up with a movement vector that crosses the plane we are sliding against
+			// even though we have specifically avoided that in ClipVelocity().  Go ahead and bias the result here to compensate
+			if ( numplanes == 1 )
+			{
+				end += planes[ 0 ] * DIST_EPSILON;
+			}
+		}
 
 		// See if we can make it from origin to end point.
 		if ( g_bMovementOptimizations )
@@ -2618,6 +2632,21 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		}
 
+		if ( !bAllowWallbugs )
+		{
+			float flMaxDist = flSpeed * time_left;
+
+			// if we haven't move yet, try accumulating all nearby contacts so we can do a single move with 1.0 fraction
+			if ( allFraction == 0.0f )
+			{
+				if ( pm.fraction < 1.0f && flMaxDist >= DIST_EPSILON && ( pm.fraction * flMaxDist < DIST_EPSILON ) )
+				{
+					// we made a very short move so just collect the contact plane and don't move
+					pm.fraction = 0.0f;
+				}
+			}
+		}
+
 		allFraction += pm.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -2630,10 +2659,11 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			return 4;
 		}
 
+		const double flFractionEpsilon = bAllowWallbugs ? 0 : DIST_EPSILON;
 		// If we moved some portion of the total distance, then
 		//  copy the end position into the pmove.origin and 
 		//  zero the plane counter.
-		if( pm.fraction > 0 )
+		if( pm.fraction * flLen > flFractionEpsilon )
 		{	
 			if ( numbumps > 0 && pm.fraction == 1 )
 			{
@@ -2705,6 +2735,21 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			break;
 		}
 
+		if ( !bAllowWallbugs )
+		{
+			// if we landed on a standable surface with a very small horizontal velocity, zero it because if we switched to WalkMove at this instant
+			// that's what would happen.  If we don't do this, the airmove code will slide along the ground, which is probably not what the player wants.
+			if ( bIsInAir && mv->m_vecVelocity.z < 0.0f && pm.plane.normal[ 2 ] >= 0.7f )
+			{
+				if ( mv->m_vecVelocity.Length2D() < 1.0f )
+				{
+					// stopped on ground
+					VectorCopy( vec3_origin, mv->m_vecVelocity );
+					break;
+				}
+			}
+		}
+
 		// Set up next clipping plane
 		VectorCopy (pm.plane.normal, planes[numplanes]);
 		numplanes++;
@@ -2724,12 +2769,13 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 				if ( planes[i][2] > 0.7  )
 				{
 					// floor or slope
-					ClipVelocity( original_velocity, planes[i], new_velocity, 1 );
+					ClipVelocity( original_velocity, planes[i], new_velocity, 1, flSlideMultiplier );
 					VectorCopy( new_velocity, original_velocity );
 				}
 				else
 				{
-					ClipVelocity( original_velocity, planes[i], new_velocity, 1.0 + sv_bounce.GetFloat() * (1 - player->m_surfaceFriction) );
+					ClipVelocity( original_velocity, planes[i], new_velocity,
+					              1.0 + sv_bounce.GetFloat() * (1 - player->m_surfaceFriction), flSlideMultiplier );
 				}
 			}
 
@@ -2744,7 +2790,7 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 					original_velocity,
 					planes[i],
 					mv->m_vecVelocity,
-					1);
+					1, flSlideMultiplier );
 
 				for (j=0 ; j<numplanes ; j++)
 					if (j != i)
@@ -2790,7 +2836,7 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 		}
 	}
 
-	if ( allFraction == 0 )
+	if ( allFraction == 0 && ( bAllowWallbugs || numplanes > 0 ) )
 	{
 		VectorCopy (vec3_origin, mv->m_vecVelocity);
 	}
@@ -3142,7 +3188,7 @@ void CGameMovement::PushEntity( Vector& push, trace_t *pTrace )
 //			overbounce - 
 // Output : int
 //-----------------------------------------------------------------------------
-int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float overbounce )
+int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float overbounce, float flRedirectCoeff /* = 0.f */ )
 {
 	float	backoff;
 	float	change;
@@ -3157,22 +3203,57 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 	if (!angle)				// If the plane has no Z, it is vertical (wall/step)
 		blocked |= 0x02;	// 
 	
-
-	// Determine how far along plane to slide based on incoming direction.
-	backoff = DotProduct (in, normal) * overbounce;
-
-	for (i=0 ; i<3 ; i++)
+	if ( sv_wallbug.GetBool() )
 	{
-		change = normal[i]*backoff;
-		out[i] = in[i] - change; 
-	}
+		// Determine how far along plane to slide based on incoming direction.
+		float flBlocked = DotProduct (in, normal);
+		backoff = flBlocked * overbounce;
+
+		for (i=0 ; i<3 ; i++)
+		{
+			change = normal[i]*backoff;
+			out[i] = in[i] - change; 
+		}
 	
-	// iterate once to make sure we aren't still moving through the plane
-	float adjust = DotProduct( out, normal );
-	if( adjust < 0.0f )
+		// iterate once to make sure we aren't still moving through the plane
+		float adjust = DotProduct( out, normal );
+		if( adjust < 0.0f )
+		{
+			out -= ( normal * adjust );
+	//		Msg( "Adjustment = %lf\n", adjust );
+		}
+
+		if ( flRedirectCoeff > 0.f )
+		{
+			// Redirect clipped velocity along angle of movement
+			float flLen = out.Length();
+			out *= ( -1.f * flBlocked * flRedirectCoeff + flLen ) / flLen;
+		}
+	}
+	else
 	{
-		out -= ( normal * adjust );
-//		Msg( "Adjustment = %lf\n", adjust );
+		// Determine how far along plane to slide based on incoming direction.
+		float flBlocked = -DotProduct(in, normal) * overbounce;
+		// sometimes this is called when clipping is not necessary, clamp to zero to avoid adding error
+		flBlocked = Max(flBlocked, 0.0f);
+		// offset slightly to avoid slowly getting closer due to precision artifacts while moving parallel to the surface
+		constexpr float flErrorAdjust = DIST_EPSILON;
+		out = in + (normal * (flBlocked + flErrorAdjust));
+	
+		// iterate once to make sure we aren't still moving through the plane
+		float adjust = DotProduct( out, normal );
+		if( adjust < 0.0f )
+		{
+			out -= ( normal * adjust );
+	//		Msg( "Adjustment = %lf\n", adjust );
+		}
+
+		if ( flRedirectCoeff > 0.f )
+		{
+			// Redirect clipped velocity along angle of movement
+			float flLen = out.Length();
+			out *= ( flBlocked * flRedirectCoeff + flLen ) / flLen;
+		}
 	}
 
 	// Return blocking flags.
@@ -3436,12 +3517,20 @@ int CGameMovement::CheckStuck( void )
 	idx = player->IsServer() ? 0 : 1;
 
 	fTime = engine->Time();
+	
+	int nPlayerIndex = player->entindex();
+	if ( !IsIndexIntoPlayerArrayValid(nPlayerIndex) )
+	{
+		// Get out of here.
+		return 0;
+	}
+	
 	// Too soon?
-	if ( m_flStuckCheckTime[ player->entindex() ][ idx ] >=  fTime - CHECKSTUCK_MINTIME )
+	if ( m_flStuckCheckTime[ nPlayerIndex ][ idx ] >=  fTime - CHECKSTUCK_MINTIME )
 	{
 		return 1;
 	}
-	m_flStuckCheckTime[ player->entindex() ][ idx ] = fTime;
+	m_flStuckCheckTime[ nPlayerIndex ][ idx ] = fTime;
 
 	MoveHelper( )->AddToTouched( traceresult, mv->m_vecVelocity );
 	GetRandomStuckOffsets( player, offset );
@@ -3487,6 +3576,11 @@ int CGameMovement::GetPointContentsCached( const Vector &point, int slot )
 		Assert( slot >= 0 && slot < MAX_PC_CACHE_SLOTS );
 
 		int idx = player->entindex() - 1;
+		
+		if ( idx >= MAX_PLAYERS )
+		{
+			return enginetrace->GetPointContents ( point );
+		}
 
 		if ( m_CachedGetPointContents[ idx ][ slot ] == -9999 || point.DistToSqr( m_CachedGetPointContentsPoint[ idx ][ slot ] ) > 1 )
 		{
@@ -3992,6 +4086,20 @@ void CGameMovement::PlayerRoughLandingEffects( float fvol )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Reset interpolation when player duck state changes
+// Input  : direction - 
+//-----------------------------------------------------------------------------
+void CGameMovement::ResetDuckLatched()
+{
+#ifdef CLIENT_DLL
+	if ( !player->InFirstPersonView() )
+	{
+		player->ResetLatched();
+	}
+#endif
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Use for ease-in, ease-out style interpolation (accel/decel)  Used by ducking code.
 // Input  : value - 
 //			scale - 
@@ -4113,16 +4221,7 @@ void CGameMovement::FinishUnDuck( void )
 
 	mv->SetAbsOrigin( newOrigin );
 
-#ifdef CLIENT_DLL
-#ifdef STAGING_ONLY
-	if ( debug_latch_reset_onduck.GetBool() )
-	{
-		player->ResetLatched();
-	}
-#else
-	player->ResetLatched();
-#endif
-#endif // CLIENT_DLL
+	ResetDuckLatched();
 
 	// Recategorize position since ducking can change origin
 	CategorizePosition();
@@ -4191,7 +4290,8 @@ void CGameMovement::FinishUnDuckJump( trace_t &trace )
 //-----------------------------------------------------------------------------
 void CGameMovement::FinishDuck( void )
 {
-	// if ( player->GetFlags() & FL_DUCKING ) return;
+	if ( player->GetFlags() & FL_DUCKING )
+		return;
 
 	player->AddFlag( FL_DUCKING );
 	player->m_Local.m_bDucked = true;
@@ -4218,16 +4318,7 @@ void CGameMovement::FinishDuck( void )
    		VectorAdd( mv->GetAbsOrigin(), viewDelta, out );
 		mv->SetAbsOrigin( out );
 
-#ifdef CLIENT_DLL
-#ifdef STAGING_ONLY
-		if ( debug_latch_reset_onduck.GetBool() )
-		{
-			player->ResetLatched();
-		}
-#else
-		player->ResetLatched();
-#endif
-#endif // CLIENT_DLL
+		ResetDuckLatched();
 	}
 
 	// See if we are stuck?
@@ -4357,6 +4448,12 @@ void CGameMovement::Duck( void )
 
 	// Slow down ducked players.
 	HandleDuckingSpeedCrop();
+
+	// If the player is holding down the duck button, the player is in duck transition, ducking, or duck-jumping.
+	bool bFirstTimePredicted = true; // Assumes we never rerun commands on the server.
+#ifdef CLIENT_DLL
+	bFirstTimePredicted = prediction->IsFirstTimePredicted();
+#endif
 
 	// If the player is holding down the duck button, the player is in duck transition, ducking, or duck-jumping.
 	if ( ( mv->m_nButtons & IN_DUCK ) || player->m_Local.m_bDucking  || bInDuck || bDuckJump )
@@ -4526,9 +4623,10 @@ void CGameMovement::Duck( void )
 	//
 	// If the player is still alive and not an observer, check to make sure that
 	// his view height is at the standing height.
-	else if ( !IsDead() && !player->IsObserver() && !player->IsInAVehicle() )
+	else if ( bFirstTimePredicted && !IsDead() && !player->IsObserver() && !player->IsInAVehicle() )
 	{
-		if ( ( player->m_Local.m_flDuckJumpTime == 0.0f ) && ( fabs(player->GetViewOffset().z - GetPlayerViewOffset( false ).z) > 0.1 ) )
+		float flOffsetDelta = player->GetViewOffset().z - GetPlayerViewOffset( false ).z;
+		if ( ( player->m_Local.m_flDuckJumpTime == 0.0f ) && ( fabs( flOffsetDelta ) > 0.1 ) )
 		{
 			// we should rarely ever get here, so assert so a coder knows when it happens
 			Assert(0);
@@ -4710,6 +4808,7 @@ void CGameMovement::PerformFlyCollisionResolution( trace_t &pm, Vector &move )
 				backoff = 2.0 - player->m_surfaceFriction;
 			else
 				backoff = 1;
+
 
 			ClipVelocity (mv->m_vecVelocity, pm.plane.normal, mv->m_vecVelocity, backoff);
 		}

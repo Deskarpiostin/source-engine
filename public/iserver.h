@@ -12,6 +12,7 @@
 
 #include <inetmsghandler.h>
 #include <bitvec.h>
+#include <tier1/netadr.h>
 #include <const.h>
 
 class INetMessage;
@@ -62,6 +63,8 @@ public:
 	virtual void	BroadcastMessage( INetMessage &msg, IRecipientFilter &filter ) = 0;
 
 	virtual void	DisconnectClient( IClient *client, const char *reason ) = 0;
+	virtual netadr_t GetPublicAddress( void ) const = 0;
+	virtual bool IsUsingFakeIP( void ) const = 0;
 };
 
 

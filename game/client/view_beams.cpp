@@ -438,7 +438,7 @@ int	Beam_t::GetFxBlend( )
 extern bool g_bRenderingScreenshot;
 extern ConVar r_drawviewmodel;
 
-int Beam_t::DrawModel( int flags )
+int Beam_t::DrawModel( int ignored )
 {
 #ifdef PORTAL
 	if ( ( !g_pPortalRender->IsRenderingPortal() && !m_bDrawInMainRender ) || 
@@ -1733,15 +1733,21 @@ void CViewRenderBeams::DrawBeamFollow( const model_t* pSprite, Beam_t *pbeam,
 	}
 	if (!pnew && div != 0)
 	{
-		VectorCopy( pbeam->attachment[0], delta );
-		debugoverlay->ScreenPosition( pbeam->attachment[0], screenLast );
-		debugoverlay->ScreenPosition( particles->org, screen );
+		if ( debugoverlay )
+		{
+			VectorCopy( pbeam->attachment[0], delta );
+			debugoverlay->ScreenPosition( pbeam->attachment[0], screenLast );
+			debugoverlay->ScreenPosition( particles->org, screen );
+		}
 	}
 	else if (particles && particles->next)
 	{
-		VectorCopy( particles->org, delta );
-		debugoverlay->ScreenPosition( particles->org, screenLast );
-		debugoverlay->ScreenPosition( particles->next->org, screen );
+		if ( debugoverlay )
+		{
+			VectorCopy( particles->org, delta );
+			debugoverlay->ScreenPosition( particles->org, screenLast );
+			debugoverlay->ScreenPosition( particles->next->org, screen );
+		}
 		particles = particles->next;
 	}
 	else
@@ -1803,7 +1809,7 @@ void CViewRenderBeams::DrawBeamWithHalo(	Beam_t*			pbeam,
 
 	distToLine = ( CurrentViewOrigin() - out ).Length();
 
-	float scaleColor[4];
+	float scaleColor[3];
 	float dotScale = 1.0f;
 	
 	// Use beam width
@@ -1818,7 +1824,6 @@ void CViewRenderBeams::DrawBeamWithHalo(	Beam_t*			pbeam,
 	scaleColor[0] = color[0] * dotScale;
 	scaleColor[1] = color[1] * dotScale;
 	scaleColor[2] = color[2] * dotScale;
-	scaleColor[3] = color[3] * dotScale;
 
 	if( pbeam->flags & FBEAM_HALOBEAM )
 	{
@@ -1963,7 +1968,7 @@ void CViewRenderBeams::DrawBeam( Beam_t *pbeam )
 
 	// set color
 	float srcColor[3];
-	float color[4];
+	float color[3];
 
 	srcColor[0] = pbeam->r;
 	srcColor[1] = pbeam->g;
@@ -1984,7 +1989,6 @@ void CViewRenderBeams::DrawBeam( Beam_t *pbeam )
 	VectorScale( color, (1/255.0), color );
 	VectorCopy( color, srcColor );
 	VectorScale( color, ((float)pbeam->brightness / 255.0), color );
-	color[3] = 1.f;
 
 	switch( pbeam->type )
 	{
@@ -2272,6 +2276,8 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 		beam.m_queryHandleHalo = NULL;
 	}
 
+	int nNumBeamEnts = MIN( pbeam->m_nNumBeamEnts, MAX_BEAM_ENTS );
+
 	// Handle code from relinking.
 	switch( beamType )
 	{
@@ -2283,7 +2289,7 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			beam.attachmentIndex[0]	= pbeam->m_nAttachIndex[0];
 			beam.entity[1]		= pbeam->m_hAttachEntity[1];
 			beam.attachmentIndex[1]	= pbeam->m_nAttachIndex[1];
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_LASER:
@@ -2294,14 +2300,14 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			beam.attachmentIndex[0]	= pbeam->m_nAttachIndex[0];
 			beam.entity[1]		= pbeam->m_hAttachEntity[1];
 			beam.attachmentIndex[1]	= pbeam->m_nAttachIndex[1];
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_SPLINE:
 		{
 			beam.type			= TE_BEAMSPLINE;
 			beam.flags			= FBEAM_STARTENTITY | FBEAM_ENDENTITY;
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			for (int i=0;i<beam.numAttachments;i++)
 			{
 				beam.entity[i]		= pbeam->m_hAttachEntity[i];
@@ -2325,7 +2331,7 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			{
 				beam.flags |= FBEAM_ENDENTITY;
 			}
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_POINTS:

@@ -53,22 +53,22 @@ CGameEvent::~CGameEvent()
 	m_pDataKeys->deleteThis();
 }
 
-bool CGameEvent::GetBool( const char *keyName, bool defaultValue)
+bool CGameEvent::GetBool( const char *keyName, bool defaultValue) const
 {
 	return m_pDataKeys->GetInt( keyName, defaultValue ) != 0;
 }
 
-int CGameEvent::GetInt( const char *keyName, int defaultValue)
+int CGameEvent::GetInt( const char *keyName, int defaultValue) const
 {
 	return m_pDataKeys->GetInt( keyName, defaultValue );
 }
 
-float CGameEvent::GetFloat( const char *keyName, float defaultValue )
+float CGameEvent::GetFloat( const char *keyName, float defaultValue ) const
 {
 	return m_pDataKeys->GetFloat( keyName, defaultValue );
 }
 
-const char *CGameEvent::GetString( const char *keyName, const char *defaultValue )
+const char *CGameEvent::GetString( const char *keyName, const char *defaultValue ) const
 {
 	return m_pDataKeys->GetString( keyName, defaultValue );
 }
@@ -91,6 +91,57 @@ void CGameEvent::SetFloat( const char *keyName, float value )
 void CGameEvent::SetString( const char *keyName, const char *value )
 {
 	m_pDataKeys->SetString( keyName, value );
+}
+
+uint64 CGameEvent::GetUint64( const char *keyName, uint64 defaultValue ) const
+{
+	return m_pDataKeys->GetUint64( keyName, defaultValue );
+}
+
+const wchar_t *CGameEvent::GetWString( const char *keyName, const wchar_t *defaultValue ) const
+{
+	return m_pDataKeys->GetWString( keyName, defaultValue );
+}
+
+const void *CGameEvent::GetPtr( const char *keyName ) const
+{
+	return m_pDataKeys->GetPtr( keyName );
+}
+
+void CGameEvent::SetUint64( const char *keyName, uint64 value )
+{
+	m_pDataKeys->SetUint64( keyName, value );
+}
+
+void CGameEvent::SetWString( const char *keyName, const wchar_t *value )
+{
+	m_pDataKeys->SetWString( keyName, value );
+}
+
+void CGameEvent::SetPtr( const char *keyName, const void *value )
+{
+	m_pDataKeys->SetPtr( keyName, const_cast<void *>( value ) );
+}
+
+bool CGameEvent::ForEventData( IGameEventVisitor2 *visitor ) const
+{
+	for ( KeyValues *kv = m_pDataKeys->GetFirstSubKey(); kv; kv = kv->GetNextKey() )
+	{
+		bool bContinue = true;
+		switch ( kv->GetDataType() )
+		{
+		case KeyValues::TYPE_STRING:	bContinue = visitor->VisitString( kv->GetName(), kv->GetString() ); break;
+		case KeyValues::TYPE_FLOAT:		bContinue = visitor->VisitFloat( kv->GetName(), kv->GetFloat() ); break;
+		case KeyValues::TYPE_INT:		bContinue = visitor->VisitInt( kv->GetName(), kv->GetInt() ); break;
+		case KeyValues::TYPE_UINT64:	bContinue = visitor->VisitUint64( kv->GetName(), kv->GetUint64() ); break;
+		case KeyValues::TYPE_WSTRING:	bContinue = visitor->VisitWString( kv->GetName(), kv->GetWString() ); break;
+		case KeyValues::TYPE_PTR:		bContinue = visitor->VisitLocal( kv->GetName(), kv->GetPtr() ); break;
+		default: break;
+		}
+		if ( !bContinue )
+			return false;
+	}
+	return true;
 }
 
 bool CGameEvent::IsEmpty( const char *keyName )

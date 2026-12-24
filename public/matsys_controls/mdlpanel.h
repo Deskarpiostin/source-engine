@@ -98,6 +98,8 @@ public:
 	void	ValidateMDLs( void );
 	CStudioHdr *GetMergeMDLStudioHdr( MDLHandle_t handle );
 
+	CStudioHdr *GetRootStudioHdr( void ) { return m_RootMDL.m_pStudioHdr; }
+
 	virtual void	SetupFlexWeights( void ) { return; }
 
 	// Events

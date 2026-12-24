@@ -75,6 +75,12 @@ public:
 	int						m_ClassID;	// Managed by the engine.
 };
 
+#define DECLARE_CLIENTCLASS_OVERRIDE() \
+	virtual int YouForgotToImplementOrDeclareClientClass() OVERRIDE;\
+	virtual ClientClass* GetClientClass() OVERRIDE;\
+	static RecvTable *m_pClassRecvTable; \
+	DECLARE_CLIENTCLASS_NOBASE()
+
 #define DECLARE_CLIENTCLASS() \
 	virtual int YouForgotToImplementOrDeclareClientClass();\
 	virtual ClientClass* GetClientClass();\

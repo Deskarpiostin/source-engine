@@ -1799,4 +1799,11 @@ extern "C" int V_tier0_stricmp(const char *s1, const char *s2 );
 #endif
 
 
+template < typename Tdst, typename Tsrc >
+FORCEINLINE Tdst size_cast( Tsrc val )
+{
+	static_assert( sizeof( Tdst ) <= sizeof( uint64 ) && sizeof( Tsrc ) <= sizeof( uint64 ), "size_cast: type too large" );
+	return ( Tdst )val;
+}
+
 #endif /* PLATFORM_H */

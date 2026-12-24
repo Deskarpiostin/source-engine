@@ -90,8 +90,23 @@ bool CBaseCombatCharacter::Weapon_CanSwitchTo( CBaseCombatWeapon *pWeapon )
 	
 	if ( m_hActiveWeapon )
 	{
-		if ( !m_hActiveWeapon->CanHolster() )
+		if ( !m_hActiveWeapon->CanHolster() && !pWeapon->ForceWeaponSwitch() )
 			return false;
+
+		if ( IsPlayer() )
+		{
+			CBasePlayer *pPlayer = (CBasePlayer *)this;
+			// check if active weapon force the last weapon to switch
+			if ( m_hActiveWeapon->ForceWeaponSwitch() )
+			{
+				// last weapon wasn't allowed to switch, don't allow to switch to new weapon
+				CBaseCombatWeapon *pLastWeapon = pPlayer->GetLastWeapon();
+				if ( pLastWeapon && pWeapon != pLastWeapon && !pLastWeapon->CanHolster() && !pWeapon->ForceWeaponSwitch() )
+				{
+					return false;
+				}
+			}
+		}
 	}
 
 	return true;
@@ -114,6 +129,9 @@ CBaseCombatWeapon *CBaseCombatCharacter::GetActiveWeapon() const
 void CBaseCombatCharacter::RemoveAmmo( int iCount, int iAmmoIndex )
 {
 	if (iCount <= 0)
+		return;
+
+	if ( iAmmoIndex < 0 || iAmmoIndex >= m_iAmmo.Count() )
 		return;
 
 	// Infinite ammo?
@@ -146,6 +164,9 @@ void CBaseCombatCharacter::RemoveAllAmmo( )
 void CBaseCombatCharacter::SetAmmoCount( int iCount, int iAmmoIndex )
 {
 	// NOTE: No sound, no max check! Seems pretty bogus to me!
+	if ( iAmmoIndex < 0 || iAmmoIndex >= m_iAmmo.Count() )
+		return;
+
 	m_iAmmo.Set( iAmmoIndex, iCount );
 }
 
@@ -157,7 +178,7 @@ void CBaseCombatCharacter::SetAmmoCount( int iCount, int iAmmoIndex )
 //-----------------------------------------------------------------------------
 int CBaseCombatCharacter::GetAmmoCount( int iAmmoIndex ) const
 {
-	if ( iAmmoIndex == -1 )
+	if ( iAmmoIndex < 0 || iAmmoIndex >= m_iAmmo.Count() )
 		return 0;
 
 	// Infinite ammo?

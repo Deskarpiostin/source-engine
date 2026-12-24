@@ -568,7 +568,7 @@ void ResizeWindowControls( EditablePanel *pWindow, int tall, int wide, int offse
 	if (!pWindow || !pWindow->GetBuildGroup() || !pWindow->GetBuildGroup()->GetPanelList())
 		return;
 
-	CUtlVector<vgui::Panel *> *panelList = pWindow->GetBuildGroup()->GetPanelList();
+	CUtlVector<vgui::PHandle> *panelList = pWindow->GetBuildGroup()->GetPanelList();
 	CUtlVector<Panel *> resizedPanels;
 	CUtlVector<Panel *> movedPanels;
 

@@ -688,7 +688,8 @@ public:
 };
 
 #define INTERFACEVERSION_SERVERGAMECLIENTS_VERSION_3	"ServerGameClients003"
-#define INTERFACEVERSION_SERVERGAMECLIENTS				"ServerGameClients004"
+#define INTERFACEVERSION_SERVERGAMECLIENTS_VERSION_4	"ServerGameClients004"
+#define INTERFACEVERSION_SERVERGAMECLIENTS				"ServerGameClients005"
 
 //-----------------------------------------------------------------------------
 // Purpose: Player / Client related functions
@@ -753,9 +754,13 @@ public:
 
 	// Hook for player spawning
 	virtual void			ClientSpawned( edict_t *pPlayer ) = 0;
+
+	// TF2 (SDK 2013): voice activity notification
+	virtual void			ClientVoice( edict_t *pPlayer ) = 0;
 };
 
 typedef IServerGameClients IServerGameClients003;
+typedef IServerGameClients IServerGameClients004;
 
 
 #define INTERFACEVERSION_UPLOADGAMESTATS		"ServerUploadGameStats001"

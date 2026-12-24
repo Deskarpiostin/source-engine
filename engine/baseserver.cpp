@@ -2556,3 +2556,11 @@ void CBaseServer::SetPausedForced( bool bPaused, float flDuration /*= -1.f*/ )
 	SVC_SetPauseTimed setpause( bPaused, m_flPausedTimeEnd );
 	BroadcastMessage( setpause );
 }
+
+netadr_t CBaseServer::GetPublicAddress( void ) const
+{
+	extern netadr_t net_local_adr;
+	netadr_t adr = net_local_adr;
+	adr.SetPort( GetUDPPort() );
+	return adr;
+}

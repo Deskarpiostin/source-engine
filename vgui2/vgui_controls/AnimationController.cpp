@@ -1141,11 +1141,14 @@ void AnimationController::CancelAnimationsForPanel( Panel *pWithinParent )
 //-----------------------------------------------------------------------------
 // Purpose: Runs a custom command from code, not from a script file
 //-----------------------------------------------------------------------------
-void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */, bool bClearValueQueue, bool bCanBeCancelled )
 {
 	// clear any previous animations of this variable
 	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
-	RemoveQueuedAnimationByType(panel, var, UTL_INVAL_SYMBOL);
+	if ( bClearValueQueue )
+	{
+		RemoveQueuedAnimationByType(panel, var, UTL_INVAL_SYMBOL);
+	}
 
 	// build a new animation
 	AnimCmdAnimate_t animateCmd;
@@ -1159,17 +1162,20 @@ void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *va
 	animateCmd.duration = duration;
 
 	// start immediately
-	StartCmd_Animate(panel, 0, animateCmd, true);
+	StartCmd_Animate(panel, 0, animateCmd, bCanBeCancelled);
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: Runs a custom command from code, not from a script file
 //-----------------------------------------------------------------------------
-void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */, bool bClearValueQueue, bool bCanBeCancelled )
 {
 	// clear any previous animations of this variable
 	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
-	RemoveQueuedAnimationByType(panel, var, UTL_INVAL_SYMBOL);
+	if ( bClearValueQueue )
+	{
+		RemoveQueuedAnimationByType(panel, var, UTL_INVAL_SYMBOL);
+	}
 
 	// build a new animation
 	AnimCmdAnimate_t animateCmd;
@@ -1186,7 +1192,7 @@ void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *va
 	animateCmd.duration = duration;
 
 	// start immediately
-	StartCmd_Animate(panel, 0, animateCmd, true);
+	StartCmd_Animate(panel, 0, animateCmd, bCanBeCancelled);
 }
 
 //-----------------------------------------------------------------------------
@@ -1329,6 +1335,9 @@ void AnimationController::StartCmd_Animate(UtlSymId_t seqName, AnimCmdAnimate_t 
 //-----------------------------------------------------------------------------
 void AnimationController::StartCmd_Animate(Panel *panel, UtlSymId_t seqName, AnimCmdAnimate_t &cmd, bool bCanBeCancelled)
 {
+	if ( panel && !panel->CanAnimate() )
+		return;
+
 	// build a command to add to the animation queue
 	ActiveAnimation_t &anim = m_ActiveAnimations[m_ActiveAnimations.AddToTail()];
 	anim.panel = panel;

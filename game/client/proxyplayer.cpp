@@ -49,6 +49,9 @@ void CPlayerProximityProxy::OnBind( void *pC_BaseEntity )
 
 	// Find the distance between the player and this entity....
 	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
+	if ( !pEntity )
+		return;
+
 	C_BaseEntity* pPlayer = C_BasePlayer::GetLocalPlayer();
 	if (!pPlayer)
 		return;
@@ -96,6 +99,9 @@ void CPlayerTeamMatchProxy::OnBind( void *pC_BaseEntity )
 
 	// Find the distance between the player and this entity....
 	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
+	if ( !pEntity )
+		return;
+
 	C_BaseEntity* pPlayer = C_BasePlayer::GetLocalPlayer();
 	if (!pPlayer)
 		return;
@@ -141,6 +147,9 @@ void CPlayerViewProxy::OnBind( void *pC_BaseEntity )
 
 	// Find the view angle between the player and this entity....
 	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
+	if ( !pEntity )
+		return;
+
 	C_BaseEntity* pPlayer = C_BasePlayer::GetLocalPlayer();
 	if (!pPlayer)
 		return;
@@ -266,6 +275,8 @@ void CEntitySpeedProxy::OnBind( void *pC_BaseEntity )
 
 	// Find the view angle between the player and this entity....
 	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
+	if ( !pEntity )
+		return;
 
 	Assert( m_pResult );
 	m_pResult->SetFloatValue( pEntity->GetLocalVelocity().Length() );
@@ -311,6 +322,8 @@ void CEntityRandomProxy::OnBind( void *pC_BaseEntity )
 
 	// Find the view angle between the player and this entity....
 	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
+	if ( !pEntity )
+		return;
 
 	Assert( m_pResult );
 	m_pResult->SetFloatValue( pEntity->ProxyRandomValue() * m_Factor.GetFloat() );
@@ -410,7 +423,7 @@ bool CPlayerLogoProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 void CPlayerLogoProxy::OnBind( void *pC_BaseEntity )
 {
 	// Decal's are bound with the player index as the passed in paramter
-	int playerindex = (intp)pC_BaseEntity;
+	int playerindex = (int)(intp)pC_BaseEntity;
 
 	if ( playerindex <= 0 )
 		return;

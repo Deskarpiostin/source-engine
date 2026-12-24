@@ -673,6 +673,7 @@ def configure(conf):
 		conf.add_subproject(projects['game'])
 
 def build(bld):
+	bld.bldnode.ant_glob('generated_proto/**/*.h', quiet=True)
 	os.environ["CCACHE_DIR"] = os.path.abspath('.ccache/'+bld.env.COMPILER_CC+'/'+bld.env.DEST_OS+'/'+bld.env.DEST_CPU)
 
 	if bld.env.DEST_OS in ['win32', 'android']:

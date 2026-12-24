@@ -6,6 +6,7 @@
 
 #include "dt_utlvector_common.h"
 #include "utldict.h"
+#include "dt_common.h"
 
 #include "tier0/memdbgon.h"
 
@@ -67,4 +68,13 @@ char* AllocateUniqueDataTableName( bool bSendTable, const char *pFormat, ... )
 #endif
 
 	return pRet;
+}
+
+const char *DT_ArrayElementNameForIdx( size_t i )
+{
+	static char s_Names[MAX_ARRAY_ELEMENTS][8];
+	Assert( i < MAX_ARRAY_ELEMENTS );
+	if ( !s_Names[i][0] )
+		Q_snprintf( s_Names[i], sizeof( s_Names[i] ), "%03d", (int)i );
+	return s_Names[i];
 }

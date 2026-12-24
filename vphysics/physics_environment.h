@@ -129,6 +129,9 @@ public:
 	// debug
 	virtual void DebugCheckContacts(void);
 
+	virtual void	PreSave() {}
+	virtual void	PostSave() {}
+
 	// Save/restore
 	bool Save( const physsaveparams_t &params  );
 	void PreRestore( const physprerestoreparams_t &params );

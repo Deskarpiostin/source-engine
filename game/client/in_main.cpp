@@ -45,6 +45,9 @@ extern ConVar cam_idealyaw;
 // For showing/hiding the scoreboard
 #include <game/client/iviewport.h>
 
+// Need this for steam controller
+#include "clientsteamcontext.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -312,6 +315,8 @@ CInput::CInput( void )
 	m_pCommands = NULL;
 	m_pCameraThirdData = NULL;
 	m_pVerifiedCommands = NULL;
+	m_PreferredGameActionSet = GAME_ACTION_SET_MENUCONTROLS;
+	m_bSteamControllerGameActionsInitialized = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -946,7 +951,8 @@ void CInput::ControllerMove( float frametime, CUserCmd *cmd )
 		}
 	}
 
-	JoyStickMove( frametime, cmd);
+	SteamControllerMove( frametime, cmd );
+	JoyStickMove( frametime, cmd );
 
 	TouchMove( cmd );
 
@@ -1107,8 +1113,8 @@ void CInput::ExtraMouseSample( float frametime, bool active )
 
 void CInput::CreateMove ( int sequence_number, float input_sample_frametime, bool active )
 {	
-	CUserCmd *cmd = &m_pCommands[ sequence_number % MULTIPLAYER_BACKUP ];
-	CVerifiedUserCmd *pVerified = &m_pVerifiedCommands[ sequence_number % MULTIPLAYER_BACKUP ];
+	CUserCmd *cmd = &m_pCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ];
+	CVerifiedUserCmd *pVerified = &m_pVerifiedCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ];
 
 	cmd->Reset();
 
@@ -1310,7 +1316,7 @@ void CInput::EncodeUserCmdToBuffer( bf_write& buf, int sequence_number )
 void CInput::DecodeUserCmdFromBuffer( bf_read& buf, int sequence_number )
 {
 	CUserCmd nullcmd;
-	CUserCmd *cmd = &m_pCommands[ sequence_number % MULTIPLAYER_BACKUP];
+	CUserCmd *cmd = &m_pCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ];
 
 	ReadUsercmd( &buf, cmd, &nullcmd );
 }
@@ -1319,9 +1325,9 @@ void CInput::ValidateUserCmd( CUserCmd *usercmd, int sequence_number )
 {
 	// Validate that the usercmd hasn't been changed
 	CRC32_t crc = usercmd->GetChecksum();
-	if ( crc != m_pVerifiedCommands[ sequence_number % MULTIPLAYER_BACKUP ].m_crc )
+	if ( crc != m_pVerifiedCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ].m_crc )
 	{
-		*usercmd = m_pVerifiedCommands[ sequence_number % MULTIPLAYER_BACKUP ].m_cmd;
+		*usercmd = m_pVerifiedCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ].m_cmd;
 	}
 }
 
@@ -1397,7 +1403,7 @@ CUserCmd *CInput::GetUserCmd( int sequence_number )
 {
 	Assert( m_pCommands );
 
-	CUserCmd *usercmd = &m_pCommands[ sequence_number % MULTIPLAYER_BACKUP ];
+	CUserCmd *usercmd = &m_pCommands[ (unsigned int)sequence_number % MULTIPLAYER_BACKUP ];
 
 	if ( usercmd->command_number != sequence_number )
 	{
@@ -1665,6 +1671,9 @@ void CInput::Init_All (void)
 	m_fHadJoysticks = false;
 	m_flLastForwardMove = 0.0;
 
+	// Make sure this is activated now so steam controller stuff works
+	ClientSteamContext().Activate();
+
 	// Initialize inputs
 	if ( IsPC() )
 	{
@@ -1674,6 +1683,9 @@ void CInput::Init_All (void)
 		
 	// Initialize third person camera controls.
 	Init_Camera();
+
+	// Initialize steam controller action sets
+	m_bSteamControllerGameActionsInitialized = InitializeSteamControllerGameActionSets();
 }
 
 /*

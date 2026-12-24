@@ -2737,6 +2737,30 @@ MenuItem* MenuBuilder::AddCascadingMenuItem( const char *pszButtonText, Menu *pS
 	return m_pMenu->GetMenuItem( m_pMenu->AddCascadingMenuItem( pszButtonText, m_pActionTarget, pSubMenu ) );
 }
 
+MenuItem* MenuBuilder::AddMenuItem( const wchar_t *pwszButtonText, const char *pszCommand, const char *pszCategoryName )
+{
+	char szName[512];
+	Q_UnicodeToUTF8( pwszButtonText, szName, sizeof( szName ) );
+	AddSepratorIfNeeded( pszCategoryName );
+	return m_pMenu->GetMenuItem( m_pMenu->AddMenuItem( szName, pwszButtonText, pszCommand, m_pActionTarget ) );
+}
+
+MenuItem* MenuBuilder::AddMenuItem( const wchar_t *pwszButtonText, KeyValues *kvUserData, const char *pszCategoryName )
+{
+	char szName[512];
+	Q_UnicodeToUTF8( pwszButtonText, szName, sizeof( szName ) );
+	AddSepratorIfNeeded( pszCategoryName );
+	return m_pMenu->GetMenuItem( m_pMenu->AddMenuItem( szName, pwszButtonText, kvUserData, m_pActionTarget ) );
+}
+
+MenuItem* MenuBuilder::AddCascadingMenuItem( const wchar_t *pwszButtonText, Menu *pSubMenu, const char *pszCategoryName )
+{
+	char szName[512];
+	Q_UnicodeToUTF8( pwszButtonText, szName, sizeof( szName ) );
+	AddSepratorIfNeeded( pszCategoryName );
+	return m_pMenu->GetMenuItem( m_pMenu->AddCascadingMenuItem( szName, pwszButtonText, (KeyValues*)NULL, m_pActionTarget, pSubMenu ) );
+}
+
 void MenuBuilder::AddSepratorIfNeeded( const char *pszCategoryName )
 {
 	// Add a separator if the categories are different

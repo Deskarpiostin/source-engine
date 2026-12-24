@@ -2363,3 +2363,14 @@ ConversionErrorType ImgUtl_ResizeBitmap( Bitmap_t &destBitmap, int nWidth, int n
 		destBitmap.GetBits(), destBitmap.Width(), destBitmap.Height()
 	);
 }
+
+ConversionErrorType ImgUtl_GetPNGSize( CUtlBuffer &fileData, uint32_t &uWidth, uint32_t &uHeight )
+{
+	static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+	const unsigned char *p = (const unsigned char *)fileData.Base();
+	if ( fileData.TellPut() < 24 || memcmp( p, sig, sizeof( sig ) ) || memcmp( p + 12, "IHDR", 4 ) )
+		return CE_ERROR_PARSING_SOURCE;
+	uWidth = ( uint32_t( p[16] ) << 24 ) | ( p[17] << 16 ) | ( p[18] << 8 ) | p[19];
+	uHeight = ( uint32_t( p[20] ) << 24 ) | ( p[21] << 16 ) | ( p[22] << 8 ) | p[23];
+	return CE_SUCCESS;
+}

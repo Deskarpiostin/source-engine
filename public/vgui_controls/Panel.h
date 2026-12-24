@@ -231,6 +231,7 @@ public:
 	int GetChildCount();
 	Panel *GetChild(int index);
 	virtual CUtlVector< VPANEL > &GetChildren();
+	virtual bool CanAnimate() const { return true; }
 	int FindChildIndexByName( const char *childName );
 	Panel *FindChildByName(const char *childName, bool recurseDown = false);
 	Panel *FindSiblingByName(const char *siblingName);

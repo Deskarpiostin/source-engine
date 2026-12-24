@@ -25,7 +25,7 @@ struct inputdata_t;
 
 #define INVALID_TIME (FLT_MAX * -1.0) // Special value not rebased on save/load
 
-typedef enum _fieldtypes
+typedef enum _fieldtypes : int
 {
 	FIELD_VOID = 0,			// No type or value
 	FIELD_FLOAT,			// Any floating point value
@@ -230,6 +230,7 @@ extern ISaveRestoreOps *eventFuncs;
 
 // These flags apply to C_BasePlayer derived objects only
 #define FTYPEDESC_VIEW_OTHER_PLAYER		0x2000		// By default you can only view fields on the local player (yourself), 
+#define FTYPEDESC_ONLY_ERROR_IF_ABOVE_ZERO_TO_ZERO_OR_BELOW_ETC 0x2000
 													//   but if this is set, then we allow you to see fields on other players
 #define FTYPEDESC_VIEW_OWN_TEAM			0x4000		// Only show this data if the player is on the same team as the local player
 #define FTYPEDESC_VIEW_NEVER			0x8000		// Never show this field to anyone, even the local player (unusual)

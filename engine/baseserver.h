@@ -66,6 +66,8 @@ public: // IServer implementation
 	virtual int		GetNumFakeClients() const; // returns number of fake clients/bots
 	virtual int		GetMaxClients( void ) const { return m_nMaxclients; } // returns current client limit
 	virtual int		GetUDPPort( void ) const { return NET_GetUDPPort( m_Socket );	}
+	virtual netadr_t GetPublicAddress( void ) const;
+	virtual bool	IsUsingFakeIP( void ) const { return false; }
 	virtual IClient	*GetClient( int index ) { return m_Clients[index]; } // returns interface to client 
 	virtual int		GetClientCount() const { return m_Clients.Count(); } // for iteration;
 	virtual float	GetTime( void ) const;

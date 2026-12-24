@@ -89,6 +89,13 @@ class CBaseNetworkable;
 		template <typename T> friend int ServerClassInit(T *);	\
 		virtual int YouForgotToImplementOrDeclareServerClass();	\
 
+#define DECLARE_SERVERCLASS_OVERRIDE()							\
+	public:														\
+		virtual ServerClass* GetServerClass() OVERRIDE;			\
+		static SendTable *m_pClassSendTable;					\
+		template <typename T> friend int ServerClassInit(T *);	\
+		virtual int YouForgotToImplementOrDeclareServerClass() OVERRIDE;
+
 #define DECLARE_SERVERCLASS_NOBASE()							\
 	public:														\
 		template <typename T> friend int ServerClassInit(T *);	\

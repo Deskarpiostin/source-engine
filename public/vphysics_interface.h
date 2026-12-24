@@ -657,6 +657,9 @@ public:
 
 	virtual void EnableConstraintNotify( bool bEnable ) = 0;
 	virtual void DebugCheckContacts(void) = 0;
+
+	virtual void	PreSave() = 0;
+	virtual void	PostSave() = 0;
 };
 
 enum callbackflags

@@ -2305,5 +2305,19 @@ inline bool Vector::IsLengthLessThan( float val ) const
 	return LengthSqr() < val*val;
 }
 
+inline Vector VectorMin( const Vector &a, const Vector &b )
+{
+	Vector r;
+	VectorMin( a, b, r );
+	return r;
+}
+
+inline Vector VectorMax( const Vector &a, const Vector &b )
+{
+	Vector r;
+	VectorMax( a, b, r );
+	return r;
+}
+
 #endif
 

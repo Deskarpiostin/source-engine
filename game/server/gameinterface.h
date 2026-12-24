@@ -57,6 +57,8 @@ public:
 
 	// Notify that the player is spawned
 	virtual void			ClientSpawned( edict_t *pPlayer ) OVERRIDE;
+
+	virtual void			ClientVoice( edict_t* pEdict ) OVERRIDE;
 };
 
 

@@ -82,4 +82,6 @@ char* AllocateStringHelper( PRINTF_FORMAT_STRING const char *pFormat, ... );
 char* AllocateUniqueDataTableName( bool bSendTable, PRINTF_FORMAT_STRING const char *pFormat, ... );
 
 
+const char *DT_ArrayElementNameForIdx( size_t i );
+
 #endif // DT_UTLVECTOR_COMMON_H

@@ -14,7 +14,7 @@
 #pragma once
 #endif
 
-template <class UTLMAP, intp KEY_TYPE, intp FIELD_TYPE>
+template <class UTLMAP, int KEY_TYPE, int FIELD_TYPE>
 class CUtlMapDataOps : public CDefSaveRestoreOps
 {
 public:
@@ -40,7 +40,7 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
-				sizeof(KEY_TYPE),
+				sizeof(typename UTLMAP::KeyType_t),
 			},
 			
 			{
@@ -53,7 +53,7 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
-				sizeof(FIELD_TYPE),
+				sizeof(typename UTLMAP::ElemType_t),
 			}
 		};
 		
@@ -106,7 +106,7 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
-				sizeof(KEY_TYPE),
+				sizeof(typename UTLMAP::KeyType_t),
 			},
 			
 			{
@@ -119,7 +119,7 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
-				sizeof(FIELD_TYPE),
+				sizeof(typename UTLMAP::ElemType_t),
 			}
 		};
 		
@@ -169,7 +169,7 @@ public:
 
 //-------------------------------------
 
-template <intp KEYTYPE, intp FIELD_TYPE>
+template <int KEYTYPE, int FIELD_TYPE>
 class CUtlMapDataopsInstantiator
 {
 public:

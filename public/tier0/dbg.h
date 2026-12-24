@@ -842,4 +842,9 @@ private:
 #define DEFINE_LOGGING_CHANNEL_NO_TAGS( ... );
 #define Plat_FatalError( ... ) do { Log_Error( LOG_GENERAL, __VA_ARGS__ ); Plat_ExitProcess( EXIT_FAILURE ); } while( 0 )
 
+// SDK 2013 game code declares log channels; this engine has none
+#define DECLARE_LOGGING_CHANNEL( ... )
+
+template< typename T > static FORCEINLINE void NoteUnused( const T& foo ) { return; }
+
 #endif /* DBG_H */

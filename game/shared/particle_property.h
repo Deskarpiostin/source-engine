@@ -50,10 +50,12 @@ struct ParticleEffectList_t
 	ParticleEffectList_t()
 	{
 		pParticleEffect = NULL;
+		bUseItemHeadOrigin = false;
 	}
 
 	CUtlVector<ParticleControlPoint_t>	pControlPoints;
 	CSmartPtr<CNewParticleEffect>		pParticleEffect;
+	bool								bUseItemHeadOrigin;
 };
 
 extern int GetAttachTypeFromString( const char *pszString );
@@ -84,13 +86,15 @@ public:
 	inline void			SetControlPointParent( CNewParticleEffect *pEffect, int whichControlPoint, int parentIdx );
 	void				SetControlPointParent( int iEffectIndex, int whichControlPoint, int parentIdx );
 
+	void				SetUseItemHeadOrigin( CNewParticleEffect *pEffect, bool bUseItemHeadOrigin );
+
 	// Commands
 	void				StopEmission( CNewParticleEffect *pEffect = NULL, bool bWakeOnStop = false, bool bDestroyAsleepSystems = false );
 	void				StopEmissionAndDestroyImmediately( CNewParticleEffect *pEffect = NULL );
 
 	// kill all particle systems involving a given entity for their control points
 	void				StopParticlesInvolving( CBaseEntity *pEntity );
-	void				StopParticlesNamed( const char *pszEffectName, bool bForceRemoveInstantly = false ); ///< kills all particles using the given definition name
+	void				StopParticlesNamed( const char *pszEffectName, bool bForceRemoveInstantly = false, bool bInverse = false ); ///< kills all particles using the given definition name
 	void				StopParticlesWithNameAndAttachment( const char *pszEffectName, int iAttachmentPoint, bool bForceRemoveInstantly = false ); ///< kills all particles using the given definition name
 
 	// Particle System hooks

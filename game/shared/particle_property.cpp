@@ -26,11 +26,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifdef STAGING_ONLY
-#ifdef TF_CLIENT_DLL
-extern ConVar tf_unusual_effect_offset;
-#endif
-#endif
 
 //-----------------------------------------------------------------------------
 // Save/load
@@ -97,10 +92,6 @@ int CParticleProperty::GetParticleAttachment( C_BaseEntity *pEntity, const char 
 
 	// Find the attachment point index
 	int iAttachment = pEntity->GetBaseAnimating()->LookupAttachment( pszAttachmentName );
-	if ( iAttachment == INVALID_PARTICLE_ATTACHMENT )
-	{
-		Warning("Model '%s' doesn't have attachment '%s' to attach particle system '%s' to.\n", STRING(pEntity->GetBaseAnimating()->GetModelName()), pszAttachmentName, pszParticleName );
-	}
 
 	return iAttachment;
 }
@@ -224,6 +215,25 @@ void CParticleProperty::AddControlPoint( int iEffectIndex, int iPoint, C_BaseEnt
 	pNewPoint->vecOriginOffset = vecOriginOffset;
 
 	UpdateParticleEffect( pEffect, true, iIndex );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Opt an effect in/out of the TF "use head origin" / "vertical offset"
+//			item attributes. Only an item's Unusual effect should be moved by these.
+//-----------------------------------------------------------------------------
+void CParticleProperty::SetUseItemHeadOrigin( CNewParticleEffect *pEffect, bool bUseItemHeadOrigin )
+{
+	int iIndex = FindEffect( pEffect );
+	if ( iIndex < 0 )
+		return;
+
+	ParticleEffectList_t *pEffectList = &m_ParticleEffects[iIndex];
+	if ( pEffectList->bUseItemHeadOrigin == bUseItemHeadOrigin )
+		return;
+
+	pEffectList->bUseItemHeadOrigin = bUseItemHeadOrigin;
+
+	UpdateParticleEffect( pEffectList, true );
 }
 
 
@@ -365,13 +375,15 @@ void CParticleProperty::StopParticlesInvolving( CBaseEntity *pEntity )
 // Purpose: Stop all effects that were created using the given definition
 //			name.
 //-----------------------------------------------------------------------------
-void CParticleProperty::StopParticlesNamed( const char *pszEffectName, bool bForceRemoveInstantly /* =false */ )
+void CParticleProperty::StopParticlesNamed( const char *pszEffectName, bool bForceRemoveInstantly /* =false */,  bool bInverse /*= false*/ )
 {
+	if ( !pszEffectName || !pszEffectName[0] )
+		return;
+
 	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindParticleSystem( pszEffectName );
 	AssertMsg1(pDef, "Could not find particle definition %s", pszEffectName );
 	if (!pDef)
 		return;
-
 
 	// If we return from dormancy and are then told to stop emitting,
 	// we should have died while dormant. Remove ourselves immediately.
@@ -384,12 +396,14 @@ void CParticleProperty::StopParticlesNamed( const char *pszEffectName, bool bFor
 	{
 		// for each effect...
 		CNewParticleEffect *pParticleEffect = m_ParticleEffects[i].pParticleEffect.GetObject();
-		if (pParticleEffect->m_pDef() == pDef)
+		bool bMatches = pParticleEffect->m_pDef() == pDef;
+		if ( bMatches == !bInverse )
 		{
 			pParticleEffect->StopEmission( false, bRemoveInstantly );
 		}
 	}
 }
+
 
 void CParticleProperty::StopParticlesWithNameAndAttachment( const char *pszEffectName, int iAttachmentPoint, bool bForceRemoveInstantly /* =false */ )
 {
@@ -561,8 +575,10 @@ void CParticleProperty::UpdateControlPoint( ParticleEffectList_t *pEffect, int i
 
 #ifdef TF_CLIENT_DLL
 
+	// Only effects that opted in (the item's unusual effect) follow the head origin / vertical offset.
+	// Other effects on the same item (e.g. cigarette smoke) stay on their own attachment.
 	CBaseEntity *pWearable = (CBaseEntity*) pPoint->hEntity.Get();
-	if ( pWearable && dynamic_cast<IHasAttributes*>( pWearable ) && !pWearable->IsPlayer() )
+	if ( pEffect->bUseItemHeadOrigin && pWearable && GetAttribInterface( pWearable ) && !pWearable->IsPlayer() )
 	{
 		C_BaseAnimating *pAnimating = pPoint->hEntity->GetBaseAnimating();
 		if ( pAnimating )
@@ -616,7 +632,9 @@ void CParticleProperty::UpdateControlPoint( ParticleEffectList_t *pEffect, int i
 						if ( !pAnimating->C_BaseAnimating::GetAttachment( pPoint->iAttachmentPoint, attachmentToWorld ) )
 						{
 							Warning( "Cannot update control point %d for effect '%s'.\n", pPoint->iAttachmentPoint, pEffect->pParticleEffect->GetEffectName() );
-							attachmentToWorld = pAnimating->RenderableToWorldTransform();
+							// Remove the effect cause this warning means something is orphaned
+							StopParticlesNamed( pEffect->pParticleEffect->GetEffectName() );
+							return;
 						}
 					}
 
@@ -625,7 +643,7 @@ void CParticleProperty::UpdateControlPoint( ParticleEffectList_t *pEffect, int i
 					MatrixVectors( vMat.As3x4(), &vecForward, &vecRight, &vecUp );
 					MatrixPosition( vMat.As3x4(), vecOrigin );
 
-					if ( pEffect->pParticleEffect->m_pDef->IsViewModelEffect() )
+					if ( pEffect->pParticleEffect->GetIsViewModelEffect() )
 					{
 						FormatViewModelAttachment( vecOrigin, true );
 					}

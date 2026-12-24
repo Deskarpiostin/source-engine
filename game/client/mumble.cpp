@@ -90,7 +90,7 @@ void CMumbleSystem::LevelInitPostEntity()
 		return;
 	}
 #elif defined( ANDROID )
-	return; // TODO(JusicP): implement
+	return;
 #elif defined( POSIX )
 	char memname[256];
 	V_sprintf_safe( memname, "/MumbleLink.%d", getuid() );

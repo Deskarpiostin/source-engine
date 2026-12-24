@@ -1245,6 +1245,11 @@ public:
 		CDebugOverlay::AddScreenTextOverlay( flXPos, flYPos, flDuration, r, g, b, a, text );
 	}
 	
+	void AddScreenTextOverlay2(float flXPos, float flYPos, int iLine, float flDuration, int r, int g, int b, int a, const char *text)
+	{
+		CDebugOverlay::AddScreenTextOverlay( flXPos, flYPos, iLine, flDuration, r, g, b, a, text );
+	}
+
 	void AddGridOverlay(const Vector& origin)
 	{
 		CDebugOverlay::AddGridOverlay( origin );

@@ -18,10 +18,6 @@
 
 class CHudViewport;
 
-namespace vgui
-{
-	typedef uint32 HScheme;
-}
 
 
 //-----------------------------------------------------------------------------

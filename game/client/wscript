@@ -27,7 +27,7 @@ def configure(conf):
 	conf.env.GAMES = game
 
 	conf.env.append_unique('DEFINES', ['DISABLE_STEAM=1'])
-	conf.undefine('REPLAY_ENABLED')
+	pass # REPLAY_ENABLED stays set: SDK 2013 client code needs it
 
 	if game not in games.keys():
 		conf.fatal("Couldn't find game: ", game)
@@ -50,6 +50,7 @@ def build(bld):
 	]
 
 	libs = [
+		'replay_common', 'JPEG', 'PNG', 'CURL',
 		'tier0',
 		'particles',
 		'dmxloader',
