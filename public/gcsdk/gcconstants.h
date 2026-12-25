@@ -17,6 +17,23 @@
 namespace GCSDK
 {
 
+// this is needed for the tf2 from source sdk 2013 to successfully build
+const char k_rgchUnknown[] = "Unknown";
+
+const int k_cMicroSecPerShellFrame = 50 * k_nThousand;
+
+const uint32 k_cFramesPerSec = k_nMillion / k_cMicroSecPerShellFrame;
+
+// job schedule
+const int k_cMicroSecTaskGranularity = 5 * k_nThousand;
+
+// network pools
+const int k_cubMsgSizeSmall = 512;
+const int k_cInitialNetworkBuffers = 10;
+
+const int k_cSmallBuff = 255;
+const int k_cMedBuff = 1024;
+
 //-----------------------------------------------------------------------------
 // Timing constants
 //-----------------------------------------------------------------------------

@@ -18,13 +18,13 @@ namespace GCSDK
 //------------------------------------------------------------------------------
 // Purpose: Constructor
 //------------------------------------------------------------------------------
-CGCClient::CGCClient( ISteamGameCoordinator *pSteamGameCoordinator, bool bGameserver )
-: m_pSteamGameCoordinator( NULL ),
-	m_memMsg( 0, 1024 ),
+CGCClient::CGCClient(ISteamGameCoordinator *pSteamGameCoordinator, bool bGameserver)
+	: m_pSteamGameCoordinator(NULL),
+	m_memMsg(0, 1024),
+	m_mapSOCache(DefLessFunc(CSteamID))
 #ifndef STEAM
-	m_callbackGCMessageAvailable( NULL, NULL ),
+	, m_callbackGCMessageAvailable(NULL, NULL)
 #endif
-	m_mapSOCache( DefLessFunc(CSteamID) )
 {
 #ifndef STEAM
 	if( bGameserver )

@@ -11,6 +11,7 @@
 #endif
 
 #include "steam/steam_api.h"
+#include "steam/isteamgamecoordinator.h"
 #include "jobmgr.h"
 #include "sharedobject.h"
 
@@ -61,6 +62,11 @@ public:
 	/// @see CGCClientSharedObjectCache::RemoveListener
 	bool RemoveSOCacheListener( const CSteamID &ownerID, ISharedObjectListener *pListener );
 
+	void OnGCMessageAvailable(GCMessageAvailable_t *pCallback);
+	ISteamGameCoordinator *GetSteamGameCoordinator()
+	{
+		return m_pSteamGameCoordinator;
+	}
 
 	virtual void Test_AddEvent( CTestEvent *pEvent )	{}
 	virtual void Test_CacheSubscribed( const CSteamID & steamID ) {}
@@ -86,7 +92,10 @@ protected:
 
 	// Shared object caches
 	CUtlMap<CSteamID, CGCClientSharedObjectCache *> m_mapSOCache;
-
+#ifndef STEAM
+	CCallback<CGCClient, GCMessageAvailable_t, false>
+		m_callbackGCMessageAvailable;
+#endif
 
 };
 } // namespace GCSDK

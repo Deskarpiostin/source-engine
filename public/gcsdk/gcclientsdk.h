@@ -58,6 +58,7 @@
 #include "gcclient_sharedobjectcache.h"
 #include "gcclient.h"
 #include "gcclientjob.h"
+#include "gcsystemmsgs.h"
 
 #include "webapi_response.h"
 

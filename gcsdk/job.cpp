@@ -173,7 +173,7 @@ const char *CJob::GetPauseReasonDescription()  const
 		{
 			case k_EJobPauseReasonWaitingForLock:
 			{
-				Q_snprintf( srgchPauseReason, k_cSmallBuff, "WOL: 0x%x (%s)", (unsigned int)m_pWaitingOnLock, m_pWaitingOnLock ? m_pWaitingOnLock->GetName() : "null" );
+				Q_snprintf( srgchPauseReason, k_cSmallBuff, "WOL: %p (%s)", (void *)m_pWaitingOnLock, m_pWaitingOnLock ? m_pWaitingOnLock->GetName() : "null" );
 				return srgchPauseReason;
 			}
 
@@ -1073,7 +1073,7 @@ void CJob::ReleaseLocks()
 //-----------------------------------------------------------------------------
 // Purpose: Assert that we don't hold any locks, and if we hold them, release them
 //-----------------------------------------------------------------------------
-void CJob::ShouldNotHoldAnyLocks()
+void CJob::ShouldNotHoldAnyLocks( bool bReleaseLocks )
 {
 	if ( m_vecLocks.Count() == 0 )
 		return;

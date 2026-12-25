@@ -51,6 +51,32 @@ def build(bld):
 		'../../public'
 	]
 
+	gcsdk_sources = [
+		'../../gcsdk/gcclient.cpp',
+		'../../gcsdk/gcconstants.cpp',
+		'../../gcsdk/gclogger.cpp',
+		'../../gcsdk/gcmsg.cpp',
+		'../../gcsdk/job.cpp',
+		'../../gcsdk/jobmgr.cpp',
+		'../../gcsdk/jobtime.cpp',
+		'../../gcsdk/messagelist.cpp',
+		'../../gcsdk/msgprotobuf.cpp',
+		'../../gcsdk/netpacket.cpp',
+		'../../gcsdk/netpacketpool.cpp',
+		'../../gcsdk/protobufsharedobject.cpp',
+		'../../gcsdk/sharedobject.cpp',
+		'../../gcsdk/sharedobjectcache.cpp',
+		'../../gcsdk/gcclient_sharedobjectcache.cpp',
+		'../../gcsdk/steamextra/misc.cpp',
+		'../../gcsdk/steamextra/rtime.cpp',
+		'../../gcsdk/steamextra/steamid.cpp',
+		'../../gcsdk/steamextra/tier1/hashglobals.cpp',
+		'../../gcsdk/steamextra/tier1/tsmempool.cpp',
+		'../../gcsdk/steamextra/tier1/tsmultimempool.cpp',
+		'../../gcsdk/workthreadpool.cpp',
+		'../../gcsdk/webapi_response.cpp'
+	]
+
 	defines = []
 
 	libs = ['replay_common','tier0','particles','dmxloader','tier1','tier2','tier3','mathlib','vstdlib','choreoobjects','steam_api']
@@ -61,7 +87,10 @@ def build(bld):
 	if bld.env.DEST_OS != 'android':
 		install_path += '/'+bld.env.GAMES+'/bin'
 
-	source = game["sources"] + ['../../public/tier0/memoverride.cpp']
+	if sdk:
+		source = game["sources"] + ['../../public/tier0/memoverride.cpp'] + gcsdk_sources
+	else:
+		source = game["sources"] + ['../../public/tier0/memoverride.cpp']
 	includes += game["includes"]
 	defines = game["defines"]
 

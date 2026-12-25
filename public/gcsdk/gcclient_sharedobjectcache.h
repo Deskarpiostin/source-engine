@@ -216,7 +216,7 @@ public:
 	CGCClientSharedObjectTypeCache *FindTypeCache( int nClassID ) { return (CGCClientSharedObjectTypeCache *)FindBaseTypeCache( nClassID ); }
 	CGCClientSharedObjectTypeCache *CreateTypeCache( int nClassID ) { return (CGCClientSharedObjectTypeCache *)CreateBaseTypeCache( nClassID ); }
 
-	bool BParseCacheSubscribedMsg( const CMsgSOCacheSubscribed & msg, bool bLocal = false );
+	bool BParseCacheSubscribedMsg( const CMsgSOCacheSubscribed & msg );
 	void NotifyUnsubscribe();
 	void NotifyResubscribedUpToDate();
 

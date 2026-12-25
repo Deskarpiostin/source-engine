@@ -49,6 +49,32 @@ def build(bld):
 		'../shared'
 	]
 
+	gcsdk_sources = [
+		'../../gcsdk/gcclient.cpp',
+		'../../gcsdk/gcconstants.cpp',
+		'../../gcsdk/gclogger.cpp',
+		'../../gcsdk/gcmsg.cpp',
+		'../../gcsdk/job.cpp',
+		'../../gcsdk/jobmgr.cpp',
+		'../../gcsdk/jobtime.cpp',
+		'../../gcsdk/messagelist.cpp',
+		'../../gcsdk/msgprotobuf.cpp',
+		'../../gcsdk/netpacket.cpp',
+		'../../gcsdk/netpacketpool.cpp',
+		'../../gcsdk/protobufsharedobject.cpp',
+		'../../gcsdk/sharedobject.cpp',
+		'../../gcsdk/sharedobjectcache.cpp',
+		'../../gcsdk/gcclient_sharedobjectcache.cpp',
+		'../../gcsdk/steamextra/misc.cpp',
+		'../../gcsdk/steamextra/rtime.cpp',
+		'../../gcsdk/steamextra/steamid.cpp',
+		'../../gcsdk/steamextra/tier1/hashglobals.cpp',
+		'../../gcsdk/steamextra/tier1/tsmempool.cpp',
+		'../../gcsdk/steamextra/tier1/tsmultimempool.cpp',
+		'../../gcsdk/workthreadpool.cpp',
+		'../../gcsdk/webapi_response.cpp',
+	]
+
 	libs = [
 		'replay_common', 'JPEG', 'PNG', 'CURL',
 		'tier0',
@@ -79,7 +105,17 @@ def build(bld):
 
 	source += game['sources']
 	if sdk:
-		source += ['touch.cpp']  # not listed in the SDK's .vpc
+		source += ['touch.cpp', '../../gcsdk/msgprotobuf.cpp', '../../gcsdk/steamextra/rtime.cpp']
+
+		includes += ['../../public/gcsdk', '../../gcsdk/steamextra', '../../gcsdk', '../..']
+
+		proto_sources = bld.bldnode.ant_glob('generated_proto/**/*.pb.cc', quiet=True)
+
+		if not proto_sources:
+			bld.fatal('no generated protocol buffer .pb.cc files found')
+
+		source += proto_sources
+		source += gcsdk_sources
 	else:
 		source += ['../../public/tier0/memoverride.cpp']
 
