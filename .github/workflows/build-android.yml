@@ -1,0 +1,43 @@
+name: android-build
+
+on: [push, pull_request]
+
+jobs:
+  build-apk-for-android:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Cloning modlaucher repo and preparing for building
+      run: |
+        git clone https://github.com/ItzVladik/srceng-mod-launcher
+        sudo dpkg --add-architecture i386
+        sudo apt-get update
+        sudo apt-get install -f -y openjdk-8-jdk-headless zip apksigner imagemagick zlib1g:i386 libstdc++6:i386
+    - name: Build Android (32 bit)
+      run: |
+        scripts/build-android-armv7a.sh
+    - name: Build Android (64 bit)
+      run: |
+        chmod +x scripts/build-android-aarch64.sh
+        scripts/build-android-aarch64.sh   
+    - name: Build APK
+      run: |
+        export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+        export PATH="$JAVA_HOME/bin:$PATH"
+        echo "JAVA_HOME=$JAVA_HOME"
+        command -v java
+        java -version
+        command -v javac
+        javac -version
+        chmod +x scripts/build-apk.sh
+        scripts/build-apk.sh
+    - name: Rename APK
+      run: |
+         mv srceng-mod-launcher/build/android/mod-signed.apk mod-release.apk
+
+    - name: 'Upload Artifact'
+      uses: actions/upload-artifact@v7
+      with:
+        name: mod-apk
+        path: mod-release.apk
