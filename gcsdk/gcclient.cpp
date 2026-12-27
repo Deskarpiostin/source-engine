@@ -8,6 +8,7 @@
 #include "gcclient.h"
 #include "steam/isteamgamecoordinator.h"
 #include "gcsdk_gcmessages.pb.h"
+#include <limits.h>
 
 namespace GCSDK
 {
@@ -307,6 +308,30 @@ CGCClientSharedObjectCache *CGCClient::FindSOCache( const CSteamID & steamID, bo
 			return NULL;
 		}
 	}
+}
+
+CGCClientSharedObjectCache *CGCClient::AddLocalSOCache(const CSteamID &ownerID, void *pubData, uint32 cubData)
+{
+	if (!ownerID.IsValid() || (cubData != 0 && pubData == NULL) || cubData > static_cast<uint32>(INT_MAX))
+	{
+		return NULL;
+	}
+
+	CMsgSOCacheSubscribed msg;
+	if (!msg.ParseFromArray(pubData, static_cast<int>(cubData)))
+		return NULL;
+
+	CGCClientSharedObjectCache *pSOCache = FindSOCache(ownerID, true);
+
+	if (!pSOCache)
+		return NULL;
+
+	pSOCache->SetLocal(true);
+
+	if (!pSOCache->BParseCacheSubscribedMsg(msg))
+		return NULL;
+
+	return pSOCache;
 }
 
 //------------------------------------------------------------------------------

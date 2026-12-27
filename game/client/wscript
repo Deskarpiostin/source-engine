@@ -67,33 +67,16 @@ def build(bld):
 		'../../gcsdk/gcclient_sharedobjectcache.cpp',
 		'../../gcsdk/steamextra/misc.cpp',
 		'../../gcsdk/steamextra/rtime.cpp',
-		'../../gcsdk/steamextra/steamid.cpp',
 		'../../gcsdk/steamextra/tier1/hashglobals.cpp',
 		'../../gcsdk/steamextra/tier1/tsmempool.cpp',
 		'../../gcsdk/steamextra/tier1/tsmultimempool.cpp',
 		'../../gcsdk/workthreadpool.cpp',
 		'../../gcsdk/webapi_response.cpp',
+		'../../gcsdk/thirdparty/JSON_parser/JSON_parser.c'
 	]
 
-	libs = [
-		'replay_common', 'JPEG', 'PNG', 'CURL',
-		'tier0',
-		'particles',
-		'dmxloader',
-		'vgui_controls',
-		'matsys_controls',
-		'tier1',
-		'tier2',
-		'tier3',
-		'mathlib',
-		'vstdlib',
-		'choreoobjects',
-		'steam_api',
-		'bitmap',
-		'vtf',
-		'RT',
-		'ZLIB'
-	]
+	android_stlibs = []
+	android_stlibpath = []
 
 	install_path = bld.env.PREFIX
 	if bld.env.DEST_OS != 'android':
@@ -105,7 +88,30 @@ def build(bld):
 
 	source += game['sources']
 	if sdk:
-		source += ['touch.cpp', '../../gcsdk/msgprotobuf.cpp', '../../gcsdk/steamextra/rtime.cpp']
+		source += ['touch.cpp']
+
+		libs = [
+			'replay_common', 'JPEG', 'PNG', 'CURL',
+			'tier0',
+			'particles',
+			'dmxloader',
+			'vgui_controls',
+			'matsys_controls',
+			'tier1',
+			'tier2',
+			'tier3',
+			'mathlib',
+			'vstdlib',
+			'choreoobjects',
+			'steam_api',
+			'bitmap',
+			'vtf',
+			'RT',
+			'ZLIB',
+		]
+
+		android_stlibs = ['protobuf']
+		android_stlibpath = ['../../lib/android/aarch64']
 
 		includes += ['../../public/gcsdk', '../../gcsdk/steamextra', '../../gcsdk', '../..']
 
@@ -118,6 +124,26 @@ def build(bld):
 		source += gcsdk_sources
 	else:
 		source += ['../../public/tier0/memoverride.cpp']
+		libs = [
+			'replay_common', 'JPEG', 'PNG', 'CURL',
+			'tier0',
+			'particles',
+			'dmxloader',
+			'vgui_controls',
+			'matsys_controls',
+			'tier1',
+			'tier2',
+			'tier3',
+			'mathlib',
+			'vstdlib',
+			'choreoobjects',
+			'steam_api',
+			'bitmap',
+			'vtf',
+			'RT',
+			'ZLIB',
+			'protobuf'
+		]
 
 	includes += game["includes"]
 	defines = game["defines"]
@@ -132,6 +158,8 @@ def build(bld):
 		includes = includes,
 		defines  = defines,
 		use      = libs,
+		stlib=android_stlibs,
+		stlibpath=android_stlibpath,
 		install_path = install_path,
 		subsystem = bld.env.MSVC_SUBSYSTEM,
 		idx      = bld.get_taskgen_count()

@@ -229,6 +229,7 @@ public:
 #endif
 
 	bool BIsLocal() const { return m_bLocal; }
+	void SetLocal(bool bLocal) { m_bLocal = bLocal; }
 
 protected:
 private:

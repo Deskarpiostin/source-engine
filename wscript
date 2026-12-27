@@ -238,7 +238,8 @@ def define_platform(conf):
 			'POSIX=1', '_POSIX=1',
 			'GNUC',
 			'NO_HOOK_MALLOC',
-			'_DLL_EXT=.so'
+			'_DLL_EXT=.so',
+			'DISABLE_STEAM=1'
 		])
 		
 	elif conf.env.DEST_OS == 'win32':
