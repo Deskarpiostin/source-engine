@@ -107,7 +107,7 @@ S_API int SteamAPI_GetHSteamUser() {
 }
 
 S_API void *SteamInternal_ContextInit() {
-	return NULL;
+	static void *s_pNull = NULL; return &s_pNull;
 }
 
 S_API void *SteamInternal_CreateInterface() {
