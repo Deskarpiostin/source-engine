@@ -718,6 +718,7 @@ void CMDLPanel::DoAnimationEvents()
 //-----------------------------------------------------------------------------
 void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState )
 {
+	return; // TEMP: bad event name pointer
 	if ( nSeqNum < 0 || nSeqNum >= pStudioHdr->GetNumSeq() )
 	{
 		return;
