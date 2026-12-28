@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
+#include "touch.h"
 #include "vgui_int.h"
 #include "ienginevgui.h"
 #include "itextmessage.h"
@@ -122,6 +123,7 @@ static void VGui_VideoMode_AdjustForModeChange( void )
 	//	have pointers to objects (eg: iborders) that will get freed
 	//	when schemes get destroyed and recreated (eg: mode change).
 	netgraphpanel->Destroy();
+	touch_panel->Destroy();
 	debugoverlaypanel->Destroy();
 #if defined( TRACK_BLOCKING_IO )
 	iopanel->Destroy();
@@ -146,6 +148,7 @@ static void VGui_VideoMode_AdjustForModeChange( void )
 	iopanel->Create( gameDLLPanel );
 #endif
 	netgraphpanel->Create( toolParent );
+	touch_panel->Create( toolParent );
 	debugoverlaypanel->Create( gameToolParent );
 }
 
@@ -211,6 +214,7 @@ void VGui_CreateGlobalPanels( void )
 	iopanel->Create( gameDLLPanel );
 #endif
 	netgraphpanel->Create( toolParent );
+	touch_panel->Create( toolParent );
 	debugoverlaypanel->Create( gameToolParent );
 
 #ifndef _X360
@@ -231,6 +235,7 @@ void VGui_Shutdown()
 #endif
 
 	netgraphpanel->Destroy();
+	touch_panel->Destroy();
 	debugoverlaypanel->Destroy();
 #if defined( TRACK_BLOCKING_IO )
 	iopanel->Destroy();
