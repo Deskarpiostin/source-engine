@@ -27,6 +27,7 @@
 //===============================================================================
 
 #include "togles/rendermechanism.h"
+#include "dxt2etc.h"
 
 extern "C" {
 #include "decompress.h"
@@ -3476,6 +3477,34 @@ void CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat,
 	GLenum intformat = hasAlpha ? GL_RGBA8 : GL_RGB8;
 	GLenum type = GL_UNSIGNED_BYTE;
 	GLvoid *pixels = NULL;
+
+	static const bool s_bUseETC2 = !CommandLine()->FindParm( "-noetc2" );
+	if ( s_bUseETC2 && isDXTc( internalformat ) )
+	{
+		const bool srgb = isDXTcSRGB( internalformat );
+		int dxtVersion = 1;
+		if ( internalformat == GL_COMPRESSED_RGBA_S3TC_DXT3_EXT || internalformat == GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT )
+			dxtVersion = 3;
+		else if ( internalformat == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT || internalformat == GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT )
+			dxtVersion = 5;
+
+		// DXT1 in an RGBA slot keeps its old uncompressed path, its punch-through alpha is not handled here
+		if ( dxtVersion != 1 || !hasAlpha )
+		{
+			// GL_COMPRESSED_(S)RGB8(_ALPHA8)_ETC2(_EAC), by value so GLES2 headers also build
+			const GLenum etcFormat = hasAlpha ? ( srgb ? 0x9279 : 0x9278 ) : ( srgb ? 0x9275 : 0x9274 );
+			const size_t etcSize = DXT2ETC_Size( width, height, hasAlpha );
+			void *etc = calloc( 1, etcSize );
+			if ( etc )
+			{
+				if ( data )
+					DXT2ETC_Convert( data, etc, width, height, dxtVersion );
+				gGL->glCompressedTexImage2D( target, level, etcFormat, width, height, border, (GLsizei)etcSize, etc );
+				free( etc );
+				return;
+			}
+		}
+	}
 
     if (isDXTc(internalformat))
     {
