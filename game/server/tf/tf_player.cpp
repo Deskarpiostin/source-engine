@@ -3307,6 +3307,10 @@ void CTFPlayer::InitialSpawn( void )
 	ResetScores();
 	StateEnter( TF_STATE_WELCOME );
 	UpdateInventory( true );
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	if ( !IsFakeClient() )
+		engine->ClientCommand( edict(), "tf_offline_sendloadout\n" );
+#endif
 
 	ResetAccumulatedSentryGunDamageDealt();
 	ResetAccumulatedSentryGunKillCount();
@@ -5252,6 +5256,9 @@ void CTFPlayer::ValidateWearables( TFPlayerClassData_t *pData )
 {
 	CSteamID steamIDForPlayer;
 	GetSteamID( &steamIDForPlayer );
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	steamIDForPlayer = m_Inventory.GetOwner();
+#endif
 
 	bool bIsDisguisedSpy = IsPlayerClass( TF_CLASS_SPY ) && m_Shared.InCond( TF_COND_DISGUISED );
 
@@ -5381,6 +5388,9 @@ void CTFPlayer::ManageRegularWeaponsLegacy( TFPlayerClassData_t *pData )
 {
 	CSteamID steamIDForPlayer;
 	GetSteamID( &steamIDForPlayer );
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	steamIDForPlayer = m_Inventory.GetOwner();
+#endif
 
 	for ( int iWeapon = 0; iWeapon < TF_PLAYER_WEAPON_COUNT; ++iWeapon )
 	{
@@ -7191,6 +7201,24 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	const char *pcmd = args[0];
 	
 	m_flLastAction = gpGlobals->curtime;
+
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	if ( FStrEq( pcmd, "tf_offline_loadout" ) )
+	{
+		const int iClass = args.ArgC() >= 2 ? atoi( args[1] ) : 0;
+		if ( IsFakeClient() || iClass < TF_FIRST_NORMAL_CLASS || iClass >= TF_LAST_NORMAL_CLASS )
+			return true;
+
+		m_Inventory.CreateOfflineItems( entindex(), this );
+		for ( int iSlot = 0; iSlot < CLASS_LOADOUT_POSITION_COUNT && iSlot + 2 < args.ArgC(); ++iSlot )
+		{
+			const itemid_t iItemID = atoi( args[iSlot + 2] );
+			const bool bValid = m_Inventory.GetInventoryItemByItemID( iItemID ) != NULL;
+			m_Inventory.EquipLocal( bValid ? iItemID : LOADOUT_SLOT_USE_BASE_ITEM, iClass, iSlot );
+		}
+		return true;
+	}
+#endif
 
 	if ( FStrEq( pcmd, "addcond" ) )
 	{

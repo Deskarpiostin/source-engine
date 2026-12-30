@@ -48,7 +48,8 @@
 
 using namespace GCSDK;
 
-#define LOCAL_LOADOUT_FILE		"cfg/local_loadout.txt"
+// offline loadout file
+#define OFFLINE_LOADOUT_FILE		"loadout_offline.txt"
 
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
@@ -258,6 +259,20 @@ void CTFInventoryManager::GenerateBaseItems( void )
 //-----------------------------------------------------------------------------
 bool CTFInventoryManager::EquipItemInLoadout( int iClass, int iSlot, itemid_t iItemID )
 {
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	if ( iClass < TF_FIRST_NORMAL_CLASS || iClass >= TF_LAST_NORMAL_CLASS || iSlot < 0 || iSlot >= CLASS_LOADOUT_POSITION_COUNT )
+		return false;
+
+	if ( iItemID != INVALID_ITEM_ID && iItemID != LOADOUT_SLOT_USE_BASE_ITEM && m_LocalInventory.GetInventoryItemByItemID( iItemID ) )
+		m_LocalInventory.EquipLocal( iItemID, iClass, iSlot );
+	else
+		m_LocalInventory.EquipLocal( LOADOUT_SLOT_USE_BASE_ITEM, iClass, iSlot );
+
+	m_LocalInventory.SaveLocalLoadout( false, false );
+	m_LocalInventory.SendOfflineLoadout( iClass );
+	return true;
+#endif
+
 	if ( !steamapicontext || !steamapicontext->SteamUser() )
 		return false;
 
@@ -344,10 +359,10 @@ CEconItemView *CTFInventoryManager::GetItemInLoadoutForClass( int iClass, int iS
 	if ( !pID )
 	{
 		// If they didn't specify a steamID, use the local player
-		if ( !steamapicontext || !steamapicontext->SteamUser() )
-			return NULL;
-
-		localSteamID = steamapicontext->SteamUser()->GetSteamID();
+		if ( steamapicontext && steamapicontext->SteamUser() )
+			localSteamID = steamapicontext->SteamUser()->GetSteamID();
+		else
+			localSteamID = m_LocalInventory.GetOwner();
 		pID = &localSteamID;
 	}
 #endif
@@ -365,10 +380,7 @@ CEconItemView *CTFInventoryManager::GetItemInLoadoutForAccount( int iSlot, CStea
 	if ( !pID )
 	{
 		// If they didn't specify a steamID, use the local player
-		if ( !steamapicontext || !steamapicontext->SteamUser() )
-			return NULL;
-
-		CSteamID localSteamID = steamapicontext->SteamUser()->GetSteamID();
+		CSteamID localSteamID = ( steamapicontext && steamapicontext->SteamUser() ) ? steamapicontext->SteamUser()->GetSteamID() : m_LocalInventory.GetOwner();
 		pID = &localSteamID;
 	}
 #endif
@@ -909,21 +921,21 @@ void CTFPlayerInventory::UpdateRealTFLoadoutItems()
 
 void CTFPlayerInventory::LoadLocalLoadout()
 {
-	if (GetOwner() != steamapicontext->SteamUser()->GetSteamID())
+	if ( steamapicontext->SteamUser() ? GetOwner() != steamapicontext->SteamUser()->GetSteamID() : this != TFInventoryManager()->GetLocalTFInventory() )
 		return;
 
 	if (!g_pFullFileSystem) {
 		return;
 	}
 
-	KeyValues *pLoadoutKV = new KeyValues("local_loadout");
-	if (!pLoadoutKV->LoadFromFile(g_pFullFileSystem, LOCAL_LOADOUT_FILE, "MOD"))
+	KeyValues *pLoadoutKV = new KeyValues("offline_loadout");
+	if (!pLoadoutKV->LoadFromFile(g_pFullFileSystem, OFFLINE_LOADOUT_FILE, "MOD"))
 	{
 		SaveLocalLoadout( true, true );
 
-		if ( !pLoadoutKV->LoadFromFile( g_pFullFileSystem, LOCAL_LOADOUT_FILE, "MOD" ) )
+		if ( !pLoadoutKV->LoadFromFile( g_pFullFileSystem, OFFLINE_LOADOUT_FILE, "MOD" ) )
 		{
-			Warning( "Unable to parse local_loadout.txt into keyvalues.\n" );
+			Warning( "Failed the parse loadout_offline.txt into keyvalues\n" );
 			return;
 		}
 	}
@@ -982,7 +994,7 @@ void CTFPlayerInventory::LoadLocalLoadout()
 //-----------------------------------------------------------------------------
 void CTFPlayerInventory::SaveLocalLoadout( bool bReset, bool bDefaultToGC )
 {
-	if (GetOwner() != steamapicontext->SteamUser()->GetSteamID())
+	if ( steamapicontext->SteamUser() ? GetOwner() != steamapicontext->SteamUser()->GetSteamID() : this != TFInventoryManager()->GetLocalTFInventory() )
 		return;
 
 	if (!g_pFullFileSystem) {
@@ -1030,7 +1042,7 @@ void CTFPlayerInventory::SaveLocalLoadout( bool bReset, bool bDefaultToGC )
 		}
 	}
 
-	pLoadoutKV->SaveToFile(g_pFullFileSystem, LOCAL_LOADOUT_FILE, "MOD");
+	pLoadoutKV->SaveToFile(g_pFullFileSystem, OFFLINE_LOADOUT_FILE, "MOD");
 
 	pLoadoutKV->deleteThis();
 }
@@ -2121,3 +2133,104 @@ bool CTFPlayerInventory::EquipLocalPreset(equipped_class_t unClass, equipped_pre
 	return true;
 }
 #endif
+
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+// offline inventory for Non-Steam builds
+#define OFFLINE_ITEM_ID_BASE	1000000
+
+static bool IsOfflineEquippable( const CTFItemDefinition *pDef )
+{
+	if ( !pDef || pDef->IsHidden() || pDef->IsBaseItem() )
+		return false;
+
+	for ( int iClass = TF_FIRST_NORMAL_CLASS; iClass < TF_LAST_NORMAL_CLASS; ++iClass )
+	{
+		if ( !pDef->CanBeUsedByClass( iClass ) )
+			continue;
+
+		const int iSlot = pDef->GetLoadoutSlot( iClass );
+		if ( iSlot >= 0 && iSlot < CLASS_LOADOUT_POSITION_COUNT )
+			return true;
+	}
+	return false;
+}
+
+void CTFPlayerInventory::CreateOfflineItems( uint32 unAccountID, IInventoryUpdateListener *pListener )
+{
+	if ( m_bGotItemsFromSteam )
+		return;
+
+	const CEconItemSchema::ItemDefinitionMap_t &mapDefs = GetItemSchema()->GetItemDefinitionMap();
+	if ( mapDefs.Count() == 0 )
+		return;		// schema not loaded yet, try again later
+
+	const CSteamID steamID( unAccountID, k_EUniversePublic, k_EAccountTypeIndividual );
+	TFInventoryManager()->SteamRequestInventory( this, steamID, pListener );
+	m_pSOCache = GCClientSystem()->GetGCClient()->FindSOCache( steamID, true );
+	if ( !m_pSOCache )
+		return;
+
+	uint32 unPosition = 0;
+	FOR_EACH_MAP_FAST( mapDefs, i )
+	{
+		const CTFItemDefinition *pDef = static_cast<const CTFItemDefinition *>( mapDefs[i] );
+		if ( !IsOfflineEquippable( pDef ) )
+			continue;
+
+		const itemid_t iItemID = OFFLINE_ITEM_ID_BASE + pDef->GetDefinitionIndex();
+		CEconItem *pItem = GetSOCDataForItem( iItemID );
+		if ( !pItem )
+		{
+			pItem = new CEconItem;
+			pItem->SetItemID( iItemID );
+			pItem->SetAccountID( unAccountID );
+			pItem->SetDefinitionIndex( pDef->GetDefinitionIndex() );
+			pItem->SetItemLevel( 1 );
+			pItem->SetQuality( AE_UNIQUE );
+			pItem->SetInventoryToken( unPosition + 1 );
+			m_pSOCache->AddObject( pItem );
+		}
+		++unPosition;
+
+		AddEconItem( pItem, false, false, false );
+	}
+
+	m_bGotItemsFromSteam = true;
+	ResortInventory();
+	Msg( "Offline inventory: %u items\n", unPosition );
+
+#ifdef CLIENT_DLL
+	if ( this == TFInventoryManager()->GetLocalTFInventory() )
+	{
+		LoadLocalLoadout();
+		CInventoryManager::SendItemSystemConnectedEvent();
+	}
+#endif
+}
+
+#ifdef CLIENT_DLL
+void CTFPlayerInventory::SendOfflineLoadout( int iClass )
+{
+	if ( !engine->IsInGame() )
+		return;
+
+	char szCommand[512];
+	V_sprintf_safe( szCommand, "tf_offline_loadout %d", iClass );
+	for ( int iSlot = 0; iSlot < CLASS_LOADOUT_POSITION_COUNT; ++iSlot )
+	{
+		char szItem[24];
+		V_sprintf_safe( szItem, " %d", (int)m_LoadoutItems[iClass][iSlot] );
+		V_strcat_safe( szCommand, szItem );
+	}
+	engine->ServerCmd( szCommand );
+}
+
+CON_COMMAND_F( tf_offline_sendloadout, "send the offline loadout to the server", FCVAR_SERVER_CAN_EXECUTE | FCVAR_HIDDEN )
+{
+	CTFPlayerInventory *pInventory = TFInventoryManager()->GetLocalTFInventory();
+	pInventory->CreateOfflineItems( 1 );
+	for ( int iClass = TF_FIRST_NORMAL_CLASS; iClass < TF_LAST_NORMAL_CLASS; ++iClass )
+		pInventory->SendOfflineLoadout( iClass );
+}
+#endif // CLIENT_DLL
+#endif // NO_STEAM || DISABLE_STEAM

@@ -1089,3 +1089,45 @@ void CallAssertFailedNotifyFunc( const char *pchFile, int nLine, const char *pch
 }
 
 
+#ifdef ANDROID
+#include <unwind.h>
+#include <dlfcn.h>
+
+struct OverflowTrace_t
+{
+	char *pBuf;
+	int nSize;
+	int nLen;
+	int nFrame;
+};
+
+static _Unwind_Reason_Code OverflowTraceFrame( struct _Unwind_Context *pContext, void *pArg )
+{
+	OverflowTrace_t *pTrace = (OverflowTrace_t *)pArg;
+	uintptr_t pc = _Unwind_GetIP( pContext );
+	Dl_info info;
+	if ( pc && dladdr( (void *)pc, &info ) && info.dli_fname )
+	{
+		const char *pName = strrchr( info.dli_fname, '/' );
+		pName = pName ? pName + 1 : info.dli_fname;
+		int n = snprintf( pTrace->pBuf + pTrace->nLen, pTrace->nSize - pTrace->nLen, "#%d %s 0x%llx\n",
+			pTrace->nFrame, pName, (unsigned long long)( pc - (uintptr_t)info.dli_fbase ) );
+		if ( n < 0 || n >= pTrace->nSize - pTrace->nLen )
+			return _URC_END_OF_STACK;
+		pTrace->nLen += n;
+	}
+	return ++pTrace->nFrame < 14 ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+#endif
+
+PLATFORM_INTERFACE void Plat_ListOverflow( const char *pszReason, const char *pszList, int nCount, int nAllocated, int nIndexBytes )
+{
+	char szTrace[1024];
+	szTrace[0] = 0;
+#ifdef ANDROID
+	OverflowTrace_t trace = { szTrace, sizeof( szTrace ), 0, 0 };
+	_Unwind_Backtrace( OverflowTraceFrame, &trace );
+#endif
+	Msg( "CUtlLinkedList overflow (%s): count %d, allocated %d, index %d bytes\n%s\n%s", pszReason, nCount, nAllocated, nIndexBytes, pszList, szTrace );
+	Error( "CUtlLinkedList overflow! (%s)\ncount %d, allocated %d, index %d bytes\n%s%.400s\n", pszReason, nCount, nAllocated, nIndexBytes, szTrace, pszList );
+}

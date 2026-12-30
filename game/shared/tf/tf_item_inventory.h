@@ -80,6 +80,12 @@ public:
 
 #endif
 	void				EquipLocal(uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot);
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	void				CreateOfflineItems( uint32 unAccountID, IInventoryUpdateListener *pListener = NULL );
+#ifdef CLIENT_DLL
+	void				SendOfflineLoadout( int iClass );
+#endif
+#endif
 	void				UnequipLocal(uint64 ulItemID);
 
 	void				OnHasNewQuest();

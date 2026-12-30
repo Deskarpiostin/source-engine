@@ -43,6 +43,10 @@
 #endif
 
 
+#if defined( TF_CLIENT_DLL )
+#include "tf_item_inventory.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -264,6 +268,11 @@ bool CInventoryManager::LoadPreset( equipped_class_t unClass, equipped_preset_t 
 //-----------------------------------------------------------------------------
 void CInventoryManager::UpdateLocalInventory( void )
 {
+#if defined( CLIENT_DLL ) && defined( TF_CLIENT_DLL ) && ( defined( NO_STEAM ) || defined( DISABLE_STEAM ) )
+	TFInventoryManager()->GetLocalTFInventory()->CreateOfflineItems( 1 );
+	return;
+#endif
+
 	if ( steamapicontext->SteamUser() && GetLocalInventory() )
 	{
 		CSteamID steamID = steamapicontext->SteamUser()->GetSteamID();

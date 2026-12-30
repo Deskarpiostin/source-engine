@@ -19,6 +19,9 @@
 #include "utlblockmemory.h"
 #include "tier0/dbg.h"
 
+// Used for showing which list overflowed
+PLATFORM_INTERFACE void Plat_ListOverflow( const char *pszReason, const char *pszList, int nCount, int nAllocated, int nIndexBytes );
+
 // define to enable asserts griping about things you shouldn't be doing with multilists
 // #define MULTILIST_PEDANTIC_ASSERTS 1 
 
@@ -691,7 +694,7 @@ I CUtlLinkedList<T,S,ML,I,M>::AllocInternal( bool multilist )
 			if ( !m_Memory.IsValidIterator( it ) )
 			{
 				// We rarely if ever handle alloc failure. Continuing leads to corruption.
-				Error( "CUtlLinkedList overflow! (exhausted memory allocator)\n" );
+				Plat_ListOverflow( "exhausted memory allocator", __PRETTY_FUNCTION__, (int)m_ElementCount, (int)m_NumAlloced, (int)sizeof(I) );
 				return InvalidIndex();
 			}
 		}
@@ -700,7 +703,7 @@ I CUtlLinkedList<T,S,ML,I,M>::AllocInternal( bool multilist )
 		if ( !IndexInRange( m_Memory.GetIndex( it ) ) )
 		{
 			// We rarely if ever handle alloc failure. Continuing leads to corruption.
-			Error( "CUtlLinkedList overflow! (exhausted index range)\n" );
+			Plat_ListOverflow( "exhausted index range", __PRETTY_FUNCTION__, (int)m_ElementCount, (int)m_NumAlloced, (int)sizeof(I) );
 			return InvalidIndex();
 		}
 
