@@ -3472,7 +3472,7 @@ void CTFWeaponBase::UpdateModelIndex()
 	// clientside animation sequences on this model, which will be using bad sequences for the world model.
 	int iDesiredModelIndex = 0;
 	C_BasePlayer *pOwner = ToBasePlayer(GetOwner());
-	if ( !pOwner->ShouldDrawThisPlayer() )
+	if ( pOwner && !pOwner->ShouldDrawThisPlayer() )
 	{
 		iDesiredModelIndex = m_iViewModelIndex;
 	}
