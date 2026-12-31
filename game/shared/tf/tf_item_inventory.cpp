@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "tier0/icommandline.h"
 #include "tf_item_inventory.h"
 #include "econ_entity_creation.h"
 #include "tf_item_system.h"
@@ -2157,6 +2158,9 @@ static bool IsOfflineEquippable( const CTFItemDefinition *pDef )
 
 void CTFPlayerInventory::CreateOfflineItems( uint32 unAccountID, IInventoryUpdateListener *pListener )
 {
+	if ( CommandLine()->FindParm( "-nooffline" ) )
+		return;
+
 	if ( m_bGotItemsFromSteam )
 		return;
 

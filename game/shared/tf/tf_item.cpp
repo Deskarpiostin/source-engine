@@ -87,7 +87,9 @@ void CTFItem::Drop( CTFPlayer *pPlayer, bool bVisible, bool bThrown /*= false*/,
 bool CTFItem::ShouldDraw()
 {
 	// If I'm carrying the flag in 1st person, don't draw it
-	if ( ToTFPlayer(GetMoveParent())->InFirstPersonView() )
+	// no carrier while the flag sits at its base
+	CTFPlayer *pCarrier = ToTFPlayer( GetMoveParent() );
+	if ( pCarrier && pCarrier->InFirstPersonView() )
 		return false;
 
 	return BaseClass::ShouldDraw();
@@ -98,7 +100,9 @@ bool CTFItem::ShouldDraw()
 //-----------------------------------------------------------------------------
 ShadowType_t CTFItem::ShadowCastType()
 {
-	if ( ToTFPlayer(GetMoveParent())->ShouldDrawThisPlayer() )
+	// no carrier while the flag sits at its base
+	CTFPlayer *pCarrier = ToTFPlayer( GetMoveParent() );
+	if ( pCarrier && pCarrier->ShouldDrawThisPlayer() )
 	{
 		// Using the viewmodel.
 		return SHADOWS_NONE;
