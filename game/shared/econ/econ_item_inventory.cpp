@@ -889,6 +889,12 @@ bool CInventoryManager::ShowItemsPickedUp( bool bForce, bool bReturnToGame, bool
 //-----------------------------------------------------------------------------
 bool CInventoryManager::CheckForRoomAndForceDiscard( void )
 {
+#if defined( NO_STEAM ) || defined( DISABLE_STEAM )
+	// the offline inventory has 8000+ items, way more than slots allow
+	// and trashing needs the item server, so on non-steam do not prompt for trashing
+	return false;
+#endif
+
 	CPlayerInventory *pLocalInv = GetLocalInventory();
 	if ( !pLocalInv )
 		return false;
