@@ -2649,7 +2649,12 @@ bool KeyValues::WriteAsBinary( CUtlBuffer &buffer )
 		{
 		case TYPE_NONE:
 			{
-				dat->m_pSub->WriteAsBinary( buffer );
+				// Clang makes a NULL here
+				// this will fix it
+				if ( dat->m_pSub )
+					dat->m_pSub->WriteAsBinary( buffer );
+				else
+					buffer.PutUnsignedChar( TYPE_NUMTYPES );
 				break;
 			}
 		case TYPE_STRING:
