@@ -1873,7 +1873,7 @@ void CTFPlayerInventory::VerifyChangedLoadoutsAreValid()
     // remove the problematic items, but the inventory manager is a global for the local player. This means that another
     // played connected with an invalid inventory can cause changes in your inventory because we don't distinguish
     // self/other state past this point.
-    if ( GetOwner() != steamapicontext->SteamUser()->GetSteamID() )
+    if ( steamapicontext->SteamUser() ? GetOwner() != steamapicontext->SteamUser()->GetSteamID() : this != TFInventoryManager()->GetLocalTFInventory() )
         return;
 
 	// We maybe changed equip state for an item and it's possible if we're sending bad messages and/or
