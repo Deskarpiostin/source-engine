@@ -973,6 +973,8 @@ CMatSystemTexture *CTextureDictionary::GetTexture( int id )
 //-----------------------------------------------------------------------------
 int	CTextureDictionary::FindTextureIdForTextureFile( char const *pFileName )
 {
+	const CRC32_t fileNameCRC = Texture_CRCName( pFileName );
+
 	for ( int i = m_Textures.Head(); i != m_Textures.InvalidIndex(); i = m_Textures.Next( i ) )
 	{
 		CMatSystemTexture *tex = &m_Textures[i];
@@ -984,6 +986,11 @@ int	CTextureDictionary::FindTextureIdForTextureFile( char const *pFileName )
 			continue;
 
 		if ( !stricmp( mat->GetName(), pFileName ) )
+			return i;
+
+		// this should fix VGUI leak related to missing textures
+		// without this every lookup allocates another id until the list overflows
+		if ( IsErrorMaterial( mat ) && tex->GetCRC() == fileNameCRC )
 			return i;
 	}
 
