@@ -33,13 +33,7 @@ namespace __cxxabiv1
 	}
 }
 
-#define MAX_FRAMES 2048
-
-struct backtrace_t
-{
-	int count;
-	uintptr_t frames[MAX_FRAMES];
-};
+#define MAX_FRAMES 64
 
 #define Log(msg) __android_log_print(ANDROID_LOG_DEBUG, "SRCENG", "%s", msg); DebugLogger()->Write(msg);
 
@@ -77,18 +71,28 @@ void printPC(void *pc)
 	Log(message);
 }
 
-_Unwind_Reason_Code UnwindBacktraceCallback(struct _Unwind_Context* unwind_context, void* state_voidp)
+#ifdef __aarch64__
+static void PrintFrames( uintptr_t pc, uintptr_t lr, uintptr_t fp, uintptr_t sp )
 {
-	uintptr_t pc = _Unwind_GetIP(unwind_context);
-	backtrace_t *bt = (backtrace_t*)state_voidp;
+	printPC( (void*)pc );
+	printPC( (void*)lr );
 
-	if( bt->count < MAX_FRAMES )
-		bt->frames[bt->count++] = pc;
-	else
-		return _URC_END_OF_STACK;
+	uintptr_t low = sp;
+	for( int i = 0; i < MAX_FRAMES; i++ )
+	{
+		if( fp < low || fp - low > 8 * 1024 * 1024 || ( fp & 7 ) )
+			break;
 
-	return _URC_NO_REASON;
+		const uintptr_t *frame = (const uintptr_t*)fp;
+		if( !frame[1] )
+			break;
+
+		printPC( (void*)frame[1] );
+		low = fp + 2 * sizeof(uintptr_t);
+		fp = frame[0];
+	}
 }
+#endif
 
 static void CrashHandler( int sig, siginfo_t *si, void *uc)
 {
@@ -99,21 +103,12 @@ static void CrashHandler( int sig, siginfo_t *si, void *uc)
 	const ucontext_t* signal_ucontext = (ucontext_t*)uc;
 	const mcontext_t* signal_mcontext = &(signal_ucontext->uc_mcontext);
 #ifdef __aarch64__
-	// Doesn't work good on armv7a
-	static backtrace_t bt;
-	bt.count = 0;
-
-	_Unwind_Backtrace(UnwindBacktraceCallback, &bt);
-
 	Log(">>> crash report begin\n");
 
 	snprintf(message, sizeof(message), "Signal=%d, errno=%d, code=%d, addr=0x%" PRIXPTR "\n", sig, si->si_errno, si->si_code, (uintptr_t)si->si_addr);
 	Log(message);
 
-	for( int i = 0; i < bt.count; i++ )
-	{
-		printPC( (void*)bt.frames[i] );
-	}
+	PrintFrames( signal_mcontext->pc, signal_mcontext->regs[30], signal_mcontext->regs[29], signal_mcontext->sp );
 #else
 	Log(">>> crash report begin\n");
 
