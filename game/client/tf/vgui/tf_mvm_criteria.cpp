@@ -237,9 +237,14 @@ public:
 
 		if ( m_nPartySlot == 0 )
 		{
-			steamIDMember = SteamUser()->GetSteamID();
-			bHasTicket = GTFGCClientSystem()->BLocalPlayerInventoryHasMvmTicket();
-			bUsingSquadSurplus = GTFPartyClient()->GetLocalPlayerCriteria().GetSquadSurplus();
+			ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+			if ( pSteamUser )
+			{
+				steamIDMember = pSteamUser->GetSteamID();
+				bHasTicket = GTFGCClientSystem()->BLocalPlayerInventoryHasMvmTicket();
+				bUsingSquadSurplus = GTFPartyClient()->GetLocalPlayerCriteria().GetSquadSurplus();
+			}
 		}
 		else
 		{
@@ -595,7 +600,12 @@ void CMVMCriteriaPanel::WriteControls()
 	}
 	else if ( !GTFGCClientSystem()->GetLocalPlayerInventoryMvmTicketCount() )
 	{
-		vecPlayersWithoutTickets.AddToTail( SteamUser()->GetSteamID() );
+		ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+		if ( pSteamUser )
+		{
+			vecPlayersWithoutTickets.AddToTail( pSteamUser->GetSteamID() );
+		}
 	}
 
 	m_MvMEconItemsGroupBox->SetControlVisible( "MissingTicketsLabel", vecPlayersWithoutTickets.Count() );

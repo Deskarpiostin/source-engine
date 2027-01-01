@@ -967,26 +967,36 @@ TF_Gamestats_ItemEvent::TF_Gamestats_ItemEvent( int in_eventNum, CEconItemView* 
 //-----------------------------------------------------------------------------
 void C_CTFGameStats::Event_Catalog( int eventID, const char* filter, CEconItemView* item )
 {
+	ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+	// Catalog statistics require a Steam account.
+	if ( !pSteamUser )
+		return;
+
 	TF_Gamestats_CatalogEvent event( eventID, item, filter );
 	m_vecCatalogEvents.AddToTail( event );
 
 	KeyValues* pKVData = new KeyValues( "TF2ClientCatalogEvents" );
-	pKVData->SetUint64( "AccountID", steamapicontext->SteamUser()->GetSteamID().ConvertToUint64() );
+	pKVData->SetUint64( "AccountID", pSteamUser->GetSteamID().ConvertToUint64() );
 	pKVData->SetInt( "EventCount", m_vecCatalogEvents.Count() );
 	pKVData->SetInt( "EventTime", event.eventTime );
 	pKVData->SetString( "ItemEventID", event.eventID );
+
 	if ( event.catalogFilter )
 	{
 		pKVData->SetString( "CatFilterID", event.catalogFilter );
 	}
+
 	if ( event.itemID > 0 )
 	{
 		pKVData->SetUint64( "GlobalIndex", event.itemID );
 	}
+
 	if ( event.itemDefIndex > 0 )
 	{
 		pKVData->SetInt( "DefIndex", event.itemDefIndex );
 	}
+
 	if ( event.GetItemName() != NULL )
 	{
 		pKVData->SetString( "ItemNameID", event.GetItemName() );
@@ -1009,11 +1019,17 @@ TF_Gamestats_CatalogEvent::TF_Gamestats_CatalogEvent( int in_eventNum, CEconItem
 //-----------------------------------------------------------------------------
 void C_CTFGameStats::Event_Crafting( int eventID, CEconItemView* item, int numAttempts, int recipeFound )
 {
+	ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+	// Crafting statistics require a Steam account.
+	if ( !pSteamUser )
+		return;
+
 	TF_Gamestats_CraftingEvent event( eventID, item, numAttempts, recipeFound );
 	m_vecCraftingEvents.AddToTail( event );
 
 	KeyValues* pKVData = new KeyValues( "TF2ClientCraftingEvents" );
-	pKVData->SetUint64( "AccountID", steamapicontext->SteamUser()->GetSteamID().ConvertToUint64() );
+	pKVData->SetUint64( "AccountID", pSteamUser->GetSteamID().ConvertToUint64() );
 	pKVData->SetInt( "EventCount", m_vecCraftingEvents.Count() );
 	pKVData->SetInt( "EventTime", event.eventTime );
 	pKVData->SetString( "ItemEventID", event.eventID );
@@ -1022,10 +1038,12 @@ void C_CTFGameStats::Event_Crafting( int eventID, CEconItemView* item, int numAt
 	{
 		pKVData->SetUint64( "GlobalIndex", event.itemID );
 	}
+
 	if ( event.itemDefIndex > 0 )
 	{
 		pKVData->SetInt( "DefIndex", event.itemDefIndex );
 	}
+
 	if ( event.GetItemName() != NULL )
 	{
 		pKVData->SetString( "ItemNameID", event.GetItemName() );

@@ -1326,20 +1326,32 @@ bool CTFPartyClient::BMakeUpdateMsg( CTFPartyOptions &msgOptions )
 }
 
 //-----------------------------------------------------------------------------
+
 void CTFPartyClient::SendPartyChat( const char *pszMessage )
 {
 	// Check length (the UI should probably be enforcing this)
 	int nLen = V_strlen( pszMessage ) + 1;
 	if ( nLen > MAX_PARTY_CHAT_MSG )
 	{
-		Assert( !"The UI should really be enforcing max party message length" );
+		Assert( !"The UI should really be enforcing max party chat message length" );
 		return;
 	}
 
-	// If we are not in a situation where anyone can hear us, just bounce the chat around locally
+	// Steam is required for party chat.
+	// Avoid accessing Steam interfaces in NO_STEAM builds.
+	ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+	if ( !pSteamUser )
+	{
+		PartyDbg( "Cannot send party chat: SteamUser is unavailable\n" );
+		return;
+	}
+
+	// If we are not in a situation where anyone can hear us,
+	// just bounce the message around locally.
 	if ( !BHaveActiveParty() )
 	{
-		PostChatGameEvent( steamapicontext->SteamUser()->GetSteamID(), k_eTFPartyChatType_MemberChat, pszMessage );
+		PostChatGameEvent( pSteamUser->GetSteamID(), k_eTFPartyChatType_MemberChat, pszMessage );
 		return;
 	}
 
@@ -1348,20 +1360,21 @@ void CTFPartyClient::SendPartyChat( const char *pszMessage )
 	msg.Body().set_party_id( m_unActivePartyID );
 	msg.Body().set_msg( pszMessage );
 
-	// Message is likely to be lost if not healthy
+	// Message is likely to be lost if not healthy.
 	if ( GTFGCClientSystem()->BHealthyGCConnection() )
-		{ bSent = GCClientSystem()->BSendMessage( msg ); }
+	{
+		bSent = GCClientSystem()->BSendMessage( msg );
+	}
 
 	if ( !bSent )
 	{
 		PartyWarn( "Failed to send party chat:\n%s\n", msg.Body().DebugString().c_str() );
-		PostChatGameEvent( steamapicontext->SteamUser()->GetSteamID(), k_eTFPartyChatType_Synthetic_SendFailed,
-		                   pszMessage );
+
+		PostChatGameEvent( pSteamUser->GetSteamID(), k_eTFPartyChatType_Synthetic_SendFailed, pszMessage );
 		return;
 	}
 
 	PartyDbg( "Sent party chat:\n%s\n", msg.Body().DebugString().c_str() );
-	return;
 }
 
 //-----------------------------------------------------------------------------
@@ -1696,6 +1709,11 @@ void CTFPartyClient::UpdateIncomingInvitesOrOutgoingJoinRequests()
 bool CTFPartyClient::UpdateActiveParty()
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
+	ISteamUser *pSteamUser = steamapicontext ? steamapicontext->SteamUser() : NULL;
+
+	if ( !pSteamUser )
+		return false;
+
 	CTFParty *pActiveParty = nullptr;
 	if ( m_pSOCache )
 	{
@@ -1708,7 +1726,7 @@ bool CTFPartyClient::UpdateActiveParty()
 		}
 	}
 
-	CSteamID steamIDLocal = steamapicontext->SteamUser()->GetSteamID();
+	CSteamID steamIDLocal = pSteamUser->GetSteamID();
 	int idxLocalPlayer = pActiveParty ? pActiveParty->GetMemberIndexBySteamID( steamIDLocal ) : -1;
 
 	// Comparing queue state
@@ -1770,7 +1788,7 @@ bool CTFPartyClient::UpdateActiveParty()
 	else
 	{
 		// Alll by mysellllf
-		vecNewMembers.AddToTail( Member_t{ steamapicontext->SteamUser()->GetSteamID(), /* bOnline */ true } );
+		vecNewMembers.AddToTail( Member_t{ steamIDLocal, /* bOnline */ true } );
 	}
 
 	int idxNew = 0;

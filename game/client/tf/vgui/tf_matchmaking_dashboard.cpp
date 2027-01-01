@@ -701,8 +701,6 @@ void CTFMatchmakingDashboard::UpdatePartyInvites()
 		return false;
 	};
 
-	CSteamID steamIDLocal = SteamUser()->GetSteamID();
-
 	// Loop through panels and ensure there's an invite for each panel, removing if needed
 	FOR_EACH_VEC_BACK( m_vecInviteHandles, i )
 	{

@@ -1234,7 +1234,6 @@ char *UTIL_GetFilteredPlayerName( int iPlayerIndex, char *pszName )
 	return UTIL_GetFilteredPlayerName( steamIDPlayer, pszName );
 }
 
-
 char *UTIL_GetFilteredPlayerName( const CSteamID &steamID, char *pszName )
 {
 	if ( !pszName )
@@ -1242,25 +1241,27 @@ char *UTIL_GetFilteredPlayerName( const CSteamID &steamID, char *pszName )
 		pszName = "";
 	}
 
-	if ( SteamUtils() )
+	ISteamUtils *pSteamUtils = steamapicontext ? steamapicontext->SteamUtils() : NULL;
+
+	if ( pSteamUtils )
 	{
-		SteamUtils()->FilterText( k_ETextFilteringContextName, steamID, pszName, pszName, MAX_PLAYER_NAME_LENGTH );
+		pSteamUtils->FilterText( k_ETextFilteringContextName, steamID, pszName, pszName, MAX_PLAYER_NAME_LENGTH );
 	}
 	return pszName;
 }
-
 
 wchar_t *UTIL_GetFilteredPlayerNameAsWChar( int iPlayerIndex, const char *pszName, wchar_t *pwszName )
 {
 	CSteamID steamIDPlayer;
 	CBasePlayer *pPlayer = UTIL_PlayerByIndex( iPlayerIndex );
+
 	if ( pPlayer )
 	{
 		pPlayer->GetSteamID( &steamIDPlayer );
 	}
+
 	return UTIL_GetFilteredPlayerNameAsWChar( steamIDPlayer, pszName, pwszName );
 }
-
 
 wchar_t *UTIL_GetFilteredPlayerNameAsWChar( const CSteamID &steamID, const char *pszName, wchar_t *pwszName )
 {
@@ -1269,32 +1270,41 @@ wchar_t *UTIL_GetFilteredPlayerNameAsWChar( const CSteamID &steamID, const char 
 		pszName = "";
 	}
 
-	if ( SteamUtils() )
+	ISteamUtils *pSteamUtils = steamapicontext ? steamapicontext->SteamUtils() : NULL;
+
+	if ( pSteamUtils )
 	{
 		char szName[ MAX_PLAYER_NAME_LENGTH ];
-		SteamUtils()->FilterText( k_ETextFilteringContextName, steamID, pszName, szName, sizeof( szName ) );
-		g_pVGuiLocalize->ConvertANSIToUnicode( szName, pwszName, MAX_PLAYER_NAME_LENGTH * sizeof( wchar_t ) );
+
+		pSteamUtils->FilterText( k_ETextFilteringContextName, steamID, pszName, szName, sizeof( szName ) );
+
+		g_pVGuiLocalize->ConvertANSIToUnicode(szName, pwszName, MAX_PLAYER_NAME_LENGTH * sizeof( wchar_t ) );
 	}
 	else
 	{
 		g_pVGuiLocalize->ConvertANSIToUnicode( pszName, pwszName, MAX_PLAYER_NAME_LENGTH * sizeof( wchar_t ) );
 	}
+
 	return pwszName;
 }
 
-
 char *UTIL_GetFilteredChatText( int iPlayerIndex, char *pszText, int nTextBufferSize )
 {
-	if ( SteamUtils() )
+	ISteamUtils *pSteamUtils = steamapicontext ? steamapicontext->SteamUtils() : NULL;
+
+	if ( pSteamUtils )
 	{
 		CSteamID steamIDPlayer;
 		CBasePlayer *pPlayer = UTIL_PlayerByIndex( iPlayerIndex );
+
 		if ( pPlayer )
 		{
 			pPlayer->GetSteamID( &steamIDPlayer );
 		}
-		SteamUtils()->FilterText( k_ETextFilteringContextChat, steamIDPlayer, pszText, pszText, nTextBufferSize );
+
+		pSteamUtils->FilterText( k_ETextFilteringContextChat, steamIDPlayer, pszText, pszText, nTextBufferSize );
 	}
+
 	return pszText;
 }
 #endif // CLIENT_DLL

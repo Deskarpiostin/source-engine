@@ -194,7 +194,15 @@ void CTFLocalPlayerBadgePanel::UpdateBadge()
 	if ( m_eMatchGroup == k_eTFMatchGroup_Invalid )
 		return;
 
-	SetupBadge( GetMatchGroupDescription( m_eMatchGroup ), SteamUser()->GetSteamID() );
+	if ( !steamapicontext )
+		return;
+
+	ISteamUser *pSteamUser = steamapicontext->SteamUser();
+
+	if ( !pSteamUser )
+		return;
+
+	SetupBadge( GetMatchGroupDescription( m_eMatchGroup ), pSteamUser->GetSteamID() );
 }
 
 class CTFStaticBadgePanel : public vgui::EditablePanel
