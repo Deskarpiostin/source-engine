@@ -2811,6 +2811,7 @@ void CTFGCServerSystem::UpdateConnectedPlayersAndServerInfo( CMsgGameServerMatch
 	int nAdHocPlayers = 0;
 	int nMatchPlayers = 0;
 	int nBots = 0;
+	static CUtlVector<int> s_vecWarnedNoSteamIDUserIDs;
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
 		const CSteamID *pPlayerSteamID = engine->GetClientSteamIDByPlayerIndex( i );
@@ -2834,7 +2835,12 @@ void CTFGCServerSystem::UpdateConnectedPlayersAndServerInfo( CMsgGameServerMatch
 			if ( pPlayerSteamID == NULL || !pPlayerSteamID->IsValid() )
 			{
 				// This can occur in lan-mode
-				Warning( "Player with no steam ID, counting as ad-hoc\n" );
+				int nUserID = sPlayerInfo.userID;
+				if ( s_vecWarnedNoSteamIDUserIDs.Find( nUserID ) == s_vecWarnedNoSteamIDUserIDs.InvalidIndex() )
+				{
+					Warning( "Player with no steam ID, counting as ad-hoc\n" );
+					s_vecWarnedNoSteamIDUserIDs.AddToTail( nUserID );
+				}
 			}
 
 			bActive = true;
