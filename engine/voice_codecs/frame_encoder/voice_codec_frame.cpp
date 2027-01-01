@@ -47,8 +47,15 @@ public:
 	{
 		if(m_pFrameEncoder && m_pFrameEncoder->Init(quality, m_nRawBytes, m_nEncodedBytes))
 		{
-			m_nRawSamples = m_nRawBytes >> 1;
-			Assert(m_nRawBytes <= MAX_FRAMEBUFFER_SAMPLES && m_nEncodedBytes <= MAX_FRAMEBUFFER_SAMPLES);
+			if ( m_nRawBytes <= 0 || m_nRawBytes > (int)sizeof(m_EncodeBuffer) || ( m_nRawBytes % BYTES_PER_SAMPLE ) != 0 || m_nEncodedBytes <= 0 || m_nEncodedBytes > MAX_FRAMEBUFFER_SAMPLES )
+			{
+				m_pFrameEncoder->Release();
+				m_pFrameEncoder = NULL;
+				m_nRawBytes = m_nRawSamples = m_nEncodedBytes = 0;
+				return false;
+			}
+
+			m_nRawSamples = m_nRawBytes / BYTES_PER_SAMPLE;
 			return true;
 		}
 		else
@@ -111,10 +118,12 @@ public:
 
 	virtual int		Decompress(const char *pCompressed, int compressedBytes, char *pUncompressed, int maxUncompressedBytes)
 	{
-		if(!m_pFrameEncoder)
+		if ( !m_pFrameEncoder || m_nEncodedBytes <= 0 || m_nRawBytes <= 0 ||
+			 compressedBytes < 0 || maxUncompressedBytes < 0 ||
+			 ( compressedBytes % m_nEncodedBytes ) != 0 ||
+			 ( maxUncompressedBytes > 0 && !pUncompressed ) )
 			return 0;
 
-		Assert((compressedBytes % m_nEncodedBytes) == 0);
 		int nDecompressedBytes = 0;
 		int curCompressedByte = 0;
 		while((compressedBytes - curCompressedByte)  >= m_nEncodedBytes && (maxUncompressedBytes - nDecompressedBytes) >= m_nRawBytes)

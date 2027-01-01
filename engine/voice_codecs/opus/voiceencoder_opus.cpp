@@ -89,6 +89,9 @@ VoiceEncoder_Opus::~VoiceEncoder_Opus()
 
 bool VoiceEncoder_Opus::Init( int quality, int &rawFrameSize, int &encodedFrameSize)
 {
+	if ( quality < 0 || quality >= (int)( sizeof(g_OpusOpts) / sizeof(g_OpusOpts[0]) ) )
+		return false;
+
 	m_iVersion = quality;
 
 	rawFrameSize = g_OpusOpts[m_iVersion].iRawFrameSize * BYTES_PER_SAMPLE;
@@ -97,8 +100,9 @@ bool VoiceEncoder_Opus::Init( int quality, int &rawFrameSize, int &encodedFrameS
 
 	m_Mode = opus_custom_mode_create( g_OpusOpts[m_iVersion].iSampleRate, g_OpusOpts[m_iVersion].iRawFrameSize, &iError );
 
-	if ( iError != 0 ) {
+	if ( iError != 0 || !m_Mode ) {
 		Msg( "Opus init failed with error %d\n", iError );
+		TermStates();
 		return false;
 	}
 
@@ -185,5 +189,9 @@ void VoiceEncoder_Opus::TermStates()
 		m_DecoderState = NULL;
 	}
 
-	opus_custom_mode_destroy( m_Mode );
+	if ( m_Mode )
+	{
+		opus_custom_mode_destroy( m_Mode );
+		m_Mode = NULL;
+	}
 }

@@ -29,7 +29,14 @@ public:
 void RecvProxy_UtlVectorLength( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {
 	CRecvPropExtra_UtlVector *pExtra = (CRecvPropExtra_UtlVector*)pData->m_pRecvProp->GetExtraData();
-	pExtra->m_ResizeFn( pStruct, pExtra->m_Offset, pData->m_Value.m_Int );
+	const int nLength = pData->m_Value.m_Int;
+	if ( nLength < 0 || nLength > pExtra->m_nMaxElements )
+	{
+		Error( "Server sent invalid CUtlVector length %d (valid range 0..%d). Terminating client to prevent memory corruption\n", nLength, pExtra->m_nMaxElements );
+		return;
+	}
+
+	pExtra->m_ResizeFn( pStruct, pExtra->m_Offset, nLength );
 }
 
 void RecvProxy_UtlVectorElement( const CRecvProxyData *pData, void *pStruct, void *pOut )

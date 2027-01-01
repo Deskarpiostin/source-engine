@@ -4935,10 +4935,21 @@ void C_TFPlayer::UpdateTauntItem()
 	{
 		int iClass = GetPlayerClass()->GetClassIndex();
 
-		CEconItemView *pMiscItemView = Inventory() ? Inventory()->GetCacheServerItemInLoadout( iClass, m_nActiveTauntSlot ) : NULL;
-		if ( pMiscItemView )
+		CEconItemView *pMiscItemView = Inventory() ?
+		Inventory()->GetCacheServerItemInLoadout( iClass, m_nActiveTauntSlot ) : NULL;
+
+		if ( pMiscItemView && pMiscItemView->IsValid() && pMiscItemView->GetItemDefIndex() == m_iTauntItemDefIndex )
 		{
 			m_TauntEconItemView = *pMiscItemView;
+		}
+
+		else if ( m_iTauntItemDefIndex != INVALID_ITEM_DEF_INDEX )
+		{
+			m_TauntEconItemView.Init( m_iTauntItemDefIndex, AE_UNIQUE, 1 );
+		}
+		else
+		{
+			m_TauntEconItemView.Invalidate();
 		}
 	}
 

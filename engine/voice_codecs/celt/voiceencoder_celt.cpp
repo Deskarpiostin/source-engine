@@ -128,7 +128,7 @@ VoiceEncoder_Celt::~VoiceEncoder_Celt()
 
 bool VoiceEncoder_Celt::Init( int quality, int &rawFrameSize, int &encodedFrameSize)
 {
-	if ( quality >= CELT_VERSION )
+	if ( quality < 0 || quality >= CELT_VERSION )
 		return false;
 
 	m_iVersion = quality;
@@ -138,6 +138,12 @@ bool VoiceEncoder_Celt::Init( int quality, int &rawFrameSize, int &encodedFrameS
 	int iError = 0;
 
 	m_Mode = celt_mode_create( g_CeltVersion[m_iVersion].iSampleRate, g_CeltVersion[m_iVersion].iRawFrameSize, &iError );
+	if ( iError != 0 || !m_Mode )
+	{
+		TermStates();
+		return false;
+	}
+
 	m_EncoderState = celt_encoder_create_custom( m_Mode, CHANNELS, NULL);
 	m_DecoderState = celt_decoder_create_custom( m_Mode, CHANNELS, NULL);
 
@@ -222,5 +228,9 @@ void VoiceEncoder_Celt::TermStates()
 		m_DecoderState = NULL;
 	}
 
-	celt_mode_destroy( m_Mode );
+	if ( m_Mode )
+	{
+		celt_mode_destroy( m_Mode );
+		m_Mode = NULL;
+	}
 }

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <stdlib.h>
 #include "ragdoll_shared.h"
 #include "bone_setup.h"
 #include "vphysics/constraints.h"
@@ -90,21 +91,37 @@ public:
 		{
 			if ( m_bSelfCollisions )
 			{
-				char szToken[256];
-				const char *pStr = nexttoken(szToken, pValue, ',');
-				int index0 = atoi(szToken);
-				nexttoken( szToken, pStr, ',' );
-				int index1 = atoi(szToken);
-
-				if ( !m_pSet ||
-					index0 < 0 || index0 >= m_nElementCount ||
-					index1 < 0 || index1 >= m_nElementCount )
+				if ( !pValue || !m_pSet )
 				{
-					Warning( "Ragdoll collisionpair %d,%d out of range (%d elements), ignoring\n", index0, index1, m_nElementCount );
+					Warning( "Malformed ragdoll collisionpair, ignoring\n" );
 					return;
 				}
 
-				m_pSet->EnableCollisions( index0, index1 );
+				char *pEnd = NULL;
+				long parsedIndex0 = strtol( pValue, &pEnd, 10 );
+				if ( pEnd == pValue || *pEnd != ',' )
+				{
+					Warning( "Malformed ragdoll collisionpair, ignoring\n" );
+					return;
+				}
+
+				const char *pIndex1Start = pEnd + 1;
+				long parsedIndex1 = strtol( pIndex1Start, &pEnd, 10 );
+				if ( pEnd == pIndex1Start || *pEnd != '\0' )
+				{
+					Warning( "Malformed ragdoll collisionpair, ignoring\n" );
+					return;
+				}
+
+				if ( parsedIndex0 < 0 || parsedIndex0 >= m_nElementCount ||
+					parsedIndex1 < 0 || parsedIndex1 >= m_nElementCount )
+				{
+					Warning( "Ragdoll collisionpair %ld,%ld out of range (%d elements), ignoring\n",
+					         parsedIndex0, parsedIndex1, m_nElementCount );
+					return;
+				}
+
+				m_pSet->EnableCollisions( (int)parsedIndex0, (int)parsedIndex1 );
 			}
 			else
 			{

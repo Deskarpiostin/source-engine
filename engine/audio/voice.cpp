@@ -598,6 +598,20 @@ bool Voice_Init( const char *pCodecName, int nSampleRate )
 		return false;
 	}
 
+	if ( nSampleRate == 0 )
+	{
+		if ( !bSteam )
+		{
+			Msg( "Voice_Init Failed: zero sample rate is only valid for Steam voice.\n" );
+			return false;
+		}
+	}
+	else if ( nSampleRate < VOICE_OUTPUT_SAMPLE_RATE_LOW || nSampleRate > VOICE_OUTPUT_SAMPLE_RATE_MAX )
+	{
+		Msg( "Voice_Init Failed: invalid voice sample rate %d.\n", nSampleRate );
+		return false;
+	}
+
 	Voice_Deinit();
 
 	g_bVoiceAtLeastPartiallyInitted = true;
@@ -1311,6 +1325,9 @@ int Voice_AddIncomingData(int nChannel, const char *pchData, int nCount, int iSe
 {
 	CVoiceChannel *pChannel;
 
+	if ( !pchData || nCount <= 0 )
+		return 0;
+
 	// If in tweak mode, we call this during Idle with -1 as the channel, so any channel data from the network
 	// gets rejected.
 	if(g_bInTweakMode)
@@ -1359,6 +1376,9 @@ int Voice_AddIncomingData(int nChannel, const char *pchData, int nCount, int iSe
 	}
 
 #endif
+
+	if ( nDecompressed <= 0 || nDecompressed > (int)( sizeof(decompressed) / BYTES_PER_SAMPLE ) )
+		return 0;
 
 	if ( g_bInTweakMode )
 	{
