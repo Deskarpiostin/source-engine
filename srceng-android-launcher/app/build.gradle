@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.valvesoftware.source.tf2'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.valvesoftware.source.tf2'
+        minSdk 23
+        targetSdk 24
+        versionCode 1
+        versionName '1.17.25.1'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    androidResources {
+        noCompress += ['vpk']
+    }
+
+    packaging {
+        jniLibs {
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+}
