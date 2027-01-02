@@ -32,5 +32,19 @@ android {
             useLegacyPackaging = true
             keepDebugSymbols += ['**/*.so']
         }
+        resources {
+            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        }
     }
+
+    buildTypes {
+        release {
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.83'
+    implementation 'com.google.protobuf:protobuf-java:4.31.1'
 }

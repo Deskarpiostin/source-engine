@@ -1,6 +1,7 @@
 package me.nillerusr;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -19,14 +20,20 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.CookieManager;
 import com.valvesoftware.source.tf2.R;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.libsdl.app.SDLActivity;
 
 /* JADX INFO: loaded from: classes.dex */
 public class LauncherActivity extends Activity {
+    private static final ExecutorService STEAM_PROFILE_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final long STEAM_PROFILE_RETRY_MS = 6L * 60L * 60L * 1000L;
+    private boolean steamNameLookupInProgress;
     static EditText EnvEdit = null;
     public static String PKG_NAME = null;
     static final int REQUEST_PERMISSIONS = 42;
@@ -56,9 +63,9 @@ public class LauncherActivity extends Activity {
         }
     }
 
-    @Override // android.app.Activity
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == REQUEST_PERMISSIONS && grantResults[0] == -1) {
+        if (requestCode == REQUEST_PERMISSIONS && grantResults.length > 0 && grantResults[0] == -1) {
             Toast.makeText(this, R.string.srceng_launcher_error_no_permission, 1).show();
             finish();
         }
@@ -108,7 +115,7 @@ public class LauncherActivity extends Activity {
         }
     }
 
-    @Override // android.app.Activity
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         PKG_NAME = getApplication().getPackageName();
@@ -124,15 +131,15 @@ public class LauncherActivity extends Activity {
         EnvEdit = (EditText) findViewById(R.id.edit_env);
         GamePath = (EditText) findViewById(R.id.edit_gamepath);
         Button button = (Button) findViewById(R.id.button_launch);
-        button.setOnClickListener(new View.OnClickListener() { // from class: me.nillerusr.LauncherActivity.1
-            @Override // android.view.View.OnClickListener
+        button.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 LauncherActivity.this.startSource(v);
             }
         });
         Button aboutButton = (Button) findViewById(R.id.button_about);
-        aboutButton.setOnClickListener(new View.OnClickListener() { // from class: me.nillerusr.LauncherActivity.2
-            @Override // android.view.View.OnClickListener
+        aboutButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Dialog dialog = new Dialog(LauncherActivity.this);
                 dialog.setTitle(R.string.srceng_launcher_about);
@@ -150,12 +157,19 @@ public class LauncherActivity extends Activity {
             }
         });
         Button dirButton = (Button) findViewById(R.id.button_gamedir);
-        dirButton.setOnClickListener(new View.OnClickListener() { // from class: me.nillerusr.LauncherActivity.3
-            @Override // android.view.View.OnClickListener
+        dirButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                Intent intent = new Intent(LauncherActivity.this, (Class<?>) DirchActivity.class);
+                Intent intent = new Intent(LauncherActivity.this, DirchActivity.class);
                 intent.addFlags(268435456);
                 LauncherActivity.this.startActivity(intent);
+            }
+        });
+        Button steamButton = (Button) findViewById(R.id.button_steam);
+        steamButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                LauncherActivity.this.toggleSteamSignIn();
             }
         });
         getResources().getString(R.string.last_commit);
@@ -163,9 +177,107 @@ public class LauncherActivity extends Activity {
         GamePath.setText(this.mPref.getString("gamepath", getDefaultDir() + "/srceng"));
         EnvEdit.setText(this.mPref.getString("env", "LIBGL_USEVBO=0"));
         changeButtonsStyle((ViewGroup) getWindow().getDecorView());
+        updateSteamAccountUi();
         if (sdk >= 23) {
             applyPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.RECORD_AUDIO"}, REQUEST_PERMISSIONS);
         }
+    }
+
+    private void toggleSteamSignIn() {
+        String steamId = SteamAuthActivity.getLinkedSteamId(this);
+        boolean hasCredentials = SteamPresenceManager.hasStoredCredentials(this);
+
+        if (steamId == null || steamId.length() == 0 || !hasCredentials) {
+            startActivity(new Intent(this, SteamAuthActivity.class));
+            return;
+        }
+
+        String linkedName = SteamAuthActivity.getLinkedSteamName(this);
+        String accountLabel = (linkedName == null || linkedName.length() == 0) ? steamId : linkedName;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.steam_sign_out_title)
+                .setMessage(getString(R.string.steam_sign_out_message, accountLabel))
+                .setPositiveButton(R.string.steam_sign_out, (dialog, which) -> {
+                    getSharedPreferences(SteamAuthActivity.PREFS_NAME, MODE_PRIVATE).edit().clear().apply();
+                    SteamPresenceManager.clearStoredCredentials(LauncherActivity.this);
+                    updateSteamAccountUi();
+                })
+                .setNegativeButton(R.string.steam_cancel, null)
+                .show();
+    }
+
+    private void updateSteamAccountUi() {
+        Button steamButton = (Button) findViewById(R.id.button_steam);
+        TextView steamStatus = (TextView) findViewById(R.id.steam_account_status);
+        if (steamButton == null || steamStatus == null) {
+            return;
+        }
+        String steamId = SteamAuthActivity.getLinkedSteamId(this);
+        if (steamId == null || steamId.length() == 0 || !SteamPresenceManager.hasStoredCredentials(this)) {
+            steamStatus.setText(steamId == null || steamId.length() == 0
+                    ? R.string.steam_not_signed_in
+                    : R.string.steam_signed_in_but_presence_not_ready);
+            steamButton.setText(R.string.steam_sign_in);
+        } else {
+            String personaName = SteamAuthActivity.getLinkedSteamName(this);
+            String displayName = (personaName == null || personaName.length() == 0)
+                    ? steamId : personaName;
+            steamStatus.setText(getString(R.string.steam_signed_in_as, displayName));
+            steamButton.setText(R.string.steam_sign_out);
+            refreshSteamPersonaName(steamId);
+        }
+    }
+
+    /** Resolve the public persona name without blocking launcher startup. */
+    private void refreshSteamPersonaName(final String steamId) {
+        if (steamNameLookupInProgress) {
+            return;
+        }
+        final SharedPreferences preferences = getSharedPreferences(
+                SteamAuthActivity.PREFS_NAME, MODE_PRIVATE);
+        String cachedNameForId = preferences.getString(
+                SteamAuthActivity.PREF_STEAM_NAME_FOR_ID, null);
+        String cachedName = preferences.getString(SteamAuthActivity.PREF_STEAM_NAME, null);
+        if (steamId.equals(cachedNameForId) && cachedName != null && cachedName.trim().length() > 0) {
+            return;
+        }
+        long lastAttempt = preferences.getLong(
+                SteamAuthActivity.PREF_STEAM_NAME_LAST_ATTEMPT, 0L);
+        long now = System.currentTimeMillis();
+        if (lastAttempt > 0L && now - lastAttempt < STEAM_PROFILE_RETRY_MS) {
+            return;
+        }
+
+        steamNameLookupInProgress = true;
+        preferences.edit().putLong(
+                SteamAuthActivity.PREF_STEAM_NAME_LAST_ATTEMPT, now).apply();
+        STEAM_PROFILE_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                final String personaName = SteamAuthActivity.fetchPersonaName(steamId);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        steamNameLookupInProgress = false;
+                        String currentSteamId = SteamAuthActivity.getLinkedSteamId(LauncherActivity.this);
+                        if (personaName != null && personaName.trim().length() > 0
+                                && steamId.equals(currentSteamId)) {
+                            preferences.edit()
+                                    .putString(SteamAuthActivity.PREF_STEAM_NAME, personaName)
+                                    .putString(SteamAuthActivity.PREF_STEAM_NAME_FOR_ID, steamId)
+                                    .apply();
+                            updateSteamAccountUi();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateSteamAccountUi();
     }
 
     public void saveSettings(SharedPreferences.Editor editor) {
@@ -188,12 +300,12 @@ public class LauncherActivity extends Activity {
             editor.putBoolean("immersive_mode", false);
         }
         editor.commit();
-        Intent intent = new Intent(this, (Class<?>) SDLActivity.class);
+        Intent intent = new Intent(this, SDLActivity.class);
         intent.addFlags(268435456);
         startActivity(intent);
     }
 
-    @Override // android.app.Activity
+    @Override
     public void onPause() {
         Log.v("SRCAPK", "onPause");
         saveSettings(this.mPref.edit());

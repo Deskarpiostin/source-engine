@@ -41,6 +41,7 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Locale;
 import me.nillerusr.DirchActivity;
+import me.nillerusr.SteamPresenceManager;
 
 /* JADX INFO: loaded from: classes.dex */
 public class SDLActivity extends Activity implements View.OnSystemUiVisibilityChangeListener {
@@ -487,6 +488,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     @Override // android.app.Activity
     protected void onDestroy() {
         Log.v(TAG, "onDestroy()");
+        SteamPresenceManager.stopForGame();
         if (mBrokenLibraries) {
             super.onDestroy();
             return;

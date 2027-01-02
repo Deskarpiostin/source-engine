@@ -48,6 +48,14 @@
         </activity>
 
         <activity
+            android:name="me.nillerusr.SteamAuthActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/steam_sign_in"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
             android:name="org.libsdl.app.SDLActivity"
             android:configChanges="layoutDirection|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|locale"
             android:exported="false"

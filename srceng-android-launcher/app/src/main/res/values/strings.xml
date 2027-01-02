@@ -14,7 +14,7 @@
     <string name="srceng_launcher_error_no_permission">Without permissions game won\'t work</string>
     <string name="srceng_launcher_error_find_gameinfo">Couldn\'t find game resources. Did you set the path correctly?</string>
     <string name="srceng_launcher_command_args">Command-line arguments</string>
-    <string name="srceng_launcher_env">Env</string>
+    <string name="srceng_launcher_env">Enviroment variables</string>
     <string name="srceng_launcher_game_path">Path to game resources</string>
     <string name="srceng_launcher_set_game_path">Set game directory</string>
     <string name="srceng_launcher_game_menu">Game</string>
@@ -32,4 +32,38 @@
     <string name="srceng_update">Update avalible!</string>
     <string name="srceng_launcher_error_find_platform">platform directory is missing!</string>
     <string name="srceng_app_name">Team Fortress 2</string>
+
+    <string name="steam_section_title">Steam account</string>
+    <string name="steam_sign_in">Sign in through Steam</string>
+    <string name="steam_sign_out">Sign out</string>
+    <string name="steam_not_signed_in">Not signed in to Steam</string>
+    <string name="steam_signed_in_but_presence_not_ready">Steam account linked, but presence not ready (log in again)</string>
+    <string name="steam_username">Steam username</string>
+    <string name="steam_password">Steam password</string>
+    <string name="steam_sign_in_action">Sign in</string>
+    <string name="steam_auth_ready">Sign in to Steam to enable Steam presence</string>
+    <string name="steam_auth_connecting">Connecting to Steam…</string>
+    <string name="steam_username_required">Enter your Steam username.</string>
+    <string name="steam_password_required">Enter your Steam password.</string>
+    <string name="steam_guard_code_title">Steam Guard code</string>
+    <string name="steam_guard_email_title">Steam Guard email code</string>
+    <string name="steam_guard_code_required">Steam Guard code is required.</string>
+    <string name="steam_guard_email_required">Steam sent a Steam Guard code to your email.</string>
+    <string name="steam_guard_code_hint">Code</string>
+    <string name="steam_guard_email_hint">Email code</string>
+    <string name="steam_guard_previous_code_incorrect">The previous code was rejected. Enter a new code.</string>
+    <string name="steam_guard_submit">Submit</string>
+    <string name="steam_guard_confirmation_title">Steam Guard confirmation required</string>
+    <string name="steam_guard_confirmation_message">Steam is asking for confirmation in the Steam mobile app. Open Steam fpr Android and approve this signin, then return.</string>
+    <string name="steam_guard_confirmation_wait">Keep waiting</string>
+    <string name="steam_auth_success">Steam signed in. Steam will display Currently Playing status for your account.</string>
+    <string name="steam_signed_in_as">Signed in to Steam as %1$s</string>
+    <string name="steam_sign_out_title">Sign out of Steam?</string>
+    <string name="steam_sign_out_message">This will logout from this account and disable presence: (%1$s).</string>
+    <string name="steam_auth_title">Steam login</string>
+    <string name="steam_auth_instructions">Enter your Steam account information. Your password is used only during this sign in and is never stored. Steam Guard can ask for a code if enabled on the account. Once signed in, Currently Playing Team Fortress 2 will be displayed on your account while you play.</string>
+    <string name="steam_auth_loading">Preparing Steam sign in…</string>
+    <string name="steam_auth_verifying">Verifying your Steam sign in…</string>
+    <string name="steam_auth_failed">Steam sign in verification failed. Please try again.</string>
+    <string name="steam_cancel">Cancel</string>       
 </resources>

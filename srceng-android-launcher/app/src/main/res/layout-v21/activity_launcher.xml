@@ -149,6 +149,24 @@
                             android:layout_marginRight="3dp"
                             android:layout_marginBottom="5dp"
                             android:text="@string/srceng_launcher_set_game_path"/>
+                        <TextView
+                            android:textAppearance="?android:attr/textAppearanceMedium"
+                            android:id="@+id/steam_account_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="30dp"
+                            android:layout_marginLeft="5dp"
+                            android:text="@string/steam_not_signed_in" />
+                        <Button
+                            android:id="@+id/button_steam"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="3dp"
+                            android:layout_marginTop="5dp"
+                            android:layout_marginRight="3dp"
+                            android:layout_marginBottom="5dp"
+                            android:textColor="#ffffff"
+                            android:text="@string/steam_sign_in" />
                     </LinearLayout>
                 </ScrollView>
             </LinearLayout>
