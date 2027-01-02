@@ -16,6 +16,7 @@ import in.dragonbra.javasteam.steam.authentication.AuthenticationException;
 import in.dragonbra.javasteam.steam.authentication.IAuthenticator;
 import in.dragonbra.javasteam.steam.authentication.SteamAuthentication;
 import in.dragonbra.javasteam.steam.handlers.steamfriends.SteamFriends;
+import in.dragonbra.javasteam.steam.handlers.steammasterserver.SteamMasterServer;
 import in.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails;
 import in.dragonbra.javasteam.steam.handlers.steamuser.SteamUser;
 import in.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback;
@@ -61,11 +62,13 @@ public final class SteamPresenceSession {
     private volatile SteamClient steamClient;
     private volatile SteamUser steamUser;
     private volatile SteamFriends steamFriends;
+    private volatile SteamServerBridge serverBridge;
     private volatile String pendingUsername;
     private volatile String pendingRefreshToken;
     private volatile CompletableFuture<AuthPollResult> authPollFuture;
     private volatile CompletableFuture<String> pendingGuardFuture;
     private volatile boolean reconnectingForSetup;
+    private volatile int failedConnects;
 
     private final LogListener javaSteamLogger = new LogListener() {
         @Override
@@ -351,14 +354,20 @@ public final class SteamPresenceSession {
                     ? "" : " (" + callback.getExtendedResult() + ")"));
             if (setupMode) {
                 failSetup(failure);
-            } else {
+            } else if (callback.getResult() == EResult.InvalidPassword
+                    || callback.getResult() == EResult.AccessDenied
+                    || callback.getResult() == EResult.Expired
+                    || callback.getResult() == EResult.Revoked) {
                 stopRequested = true;
                 disconnectQuietly();
                 SteamPresenceManager.clearStoredCredentials(appContext);
+            } else {
+                disconnectQuietly();
             }
             return;
         }
 
+        failedConnects = 0;
         String actualSteamId = null;
         try {
             if (steamClient.getSteamID() != null) {
@@ -419,6 +428,18 @@ public final class SteamPresenceSession {
         }
 
         publishCurrentlyPlaying();
+        startServerBridge();
+    }
+
+    private synchronized void startServerBridge() {
+        SteamMasterServer master = steamClient.getHandler(SteamMasterServer.class);
+        if (master == null || stopRequested) {
+            return;
+        }
+        if (serverBridge == null) {
+            serverBridge = new SteamServerBridge(master);
+        }
+        serverBridge.start();
     }
 
     private void publishCurrentlyPlaying() {
@@ -449,6 +470,10 @@ public final class SteamPresenceSession {
         }
 
         if (setupMode) {
+            if (++failedConnects >= 5) {
+                failSetup("Could not reach Steam. Check your internet connection and try again.");
+                return;
+            }
             reconnectingForSetup = true;
             CompletableFuture<AuthPollResult> future = authPollFuture;
             authPollFuture = null;
@@ -466,7 +491,7 @@ public final class SteamPresenceSession {
         }
 
         Log.w(TAG, "Steam disconnected; retrying the client connection");
-        scheduleReconnect(5L);
+        scheduleReconnect(Math.min(5L << Math.min(failedConnects++, 4), 60L));
     }
 
     private void scheduleCredentialReconnect() {
@@ -505,6 +530,11 @@ public final class SteamPresenceSession {
             return;
         }
         stopRequested = true;
+        synchronized (this) {
+            if (serverBridge != null) {
+                serverBridge.stop();
+            }
+        }
         CompletableFuture<AuthPollResult> future = authPollFuture;
         if (future != null) {
             future.cancel(true);

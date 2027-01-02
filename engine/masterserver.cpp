@@ -25,15 +25,19 @@ extern ConVar sv_tags;
 extern ConVar sv_lan;
 
 #define S2A_EXTRA_DATA_HAS_GAMETAG_DATA                         0x01            // Next bytes are the game tag string
-#define RETRY_INFO_REQUEST_TIME 0.4 // seconds
+#define RETRY_INFO_REQUEST_TIME 1.0 // seconds
 #define MASTER_RESPONSE_TIMEOUT 1.5 // seconds
-#define INFO_REQUEST_TIMEOUT 5.0 // seconds
+#define INFO_REQUEST_TIMEOUT 10.0 // seconds
 
 static char g_MasterServers[][64] =
 {
 	"185.192.97.130:27010",
 	"168.138.92.21:27016",
-	"135.125.188.162:27010"
+	"135.125.188.162:27010",
+	"hl2master.steampowered.com:27011",
+	// The android java launcher answers here with the server list from Steam (via bridge SteamServerBridge.java),
+	// broadcasting steam stream. Not 127.0.0.1, cuz NET_SendPacket routes it to the internal loopback buffers
+	"127.0.0.2:27010"
 };
 
 #ifdef DEDICATED
@@ -98,6 +102,8 @@ public:
 	void RequestLANServerList( const char *gamedir, IServerListResponse *response );
 	void AddServerAddresses( netadr_t **adr, int count );
 	void RequestServerInfo( const netadr_t &adr );
+	void SendA2SInfo( const netadr_t &adr, const int *pChallenge );
+	void AddServerResponse( const netadr_t &adr, newgameserver_t &s );
 	void StopRefresh();
 
 private:
@@ -114,13 +120,14 @@ private:
 	double m_flMasterRequestTime;
 
 	uint m_iInfoSequence;
+	// Time of the last info request sent to each address
 	char m_szGameDir[256];
 
 	// If nomaster is true, the server will not send heartbeats to the master server
 	bool	m_bNoMasters;
 
 	CUtlMap<netadr_t, bool> m_serverAddresses;
-	CUtlMap<uint, double> m_serversRequestTime;
+	CUtlMap<netadr_t, double> m_serversRequestTime;
 
 	IServerListResponse *m_serverListResponse;
 };
@@ -167,8 +174,10 @@ void CMaster::RunFrame()
 	if( m_serverListResponse &&
 		m_flStartRequestTime < Plat_FloatTime()-INFO_REQUEST_TIMEOUT )
 	{
+		// Some servers never answer (like Steam FakeIP/relay servers), that is not a failure if others did
+		NServerResponse result = m_iServersResponded > 0 ? NServerResponse::nServerResponded : NServerResponse::nServerFailedToRespond;
 		StopRefresh();
-		m_serverListResponse->RefreshComplete( NServerResponse::nServerFailedToRespond );
+		m_serverListResponse->RefreshComplete( result );
 		return;
 	}
 
@@ -325,6 +334,63 @@ void CMaster::ProcessConnectionlessPacket( netpacket_t *packet )
 			}
 			break;
 		}
+		case S2C_CHALLENGE:
+		{
+			// A server wants its challenge repeated before it answers A2S_INFO
+			if( !m_bRefreshing || m_serverAddresses.Find( packet->from ) == m_serverAddresses.InvalidIndex() )
+				break;
+
+			int challenge = msg.ReadLong();
+			SendA2SInfo( packet->from, &challenge );
+			break;
+		}
+		case S2A_INFO_SRC:
+		{
+			if( !m_bRefreshing )
+				break;
+
+			static newgameserver_t s;
+			memset( &s, 0, sizeof(s) );
+
+			s.m_nProtocolVersion = msg.ReadByte();
+			msg.ReadString( s.m_szServerName, sizeof(s.m_szServerName) );
+			msg.ReadString( s.m_szMap, sizeof(s.m_szMap) );
+			msg.ReadString( s.m_szGameDir, sizeof(s.m_szGameDir) );
+			msg.ReadString( s.m_szGameDescription, sizeof(s.m_szGameDescription) );
+			msg.ReadShort();				// app id
+			s.m_nPlayers = msg.ReadByte();
+			s.m_nMaxPlayers = msg.ReadByte();
+			s.m_nBotPlayers = msg.ReadByte();
+			msg.ReadByte();					// server type
+			msg.ReadByte();					// operating system
+			s.m_bPassword = msg.ReadByte() != 0;
+			msg.ReadByte();					// VAC
+
+			char version[64];
+			msg.ReadString( version, sizeof(version) );
+
+			// Optional fields, in this order
+			if( msg.GetNumBytesLeft() > 0 )
+			{
+				int extra = msg.ReadByte();
+				if( extra & 0x80 )			// game port
+					msg.ReadShort();
+				if( extra & 0x10 )			// server SteamID
+					msg.ReadLongLong();
+				if( extra & 0x40 )			// SourceTV port and name
+				{
+					char sourcetv[256];
+					msg.ReadShort();
+					msg.ReadString( sourcetv, sizeof(sourcetv) );
+				}
+				if( extra & 0x20 )
+					msg.ReadString( s.m_szGameTags, sizeof(s.m_szGameTags) );
+			}
+
+			if( !msg.IsOverflowed() )
+				AddServerResponse( packet->from, s );
+			break;
+		}
 		case C2S_INFOREQUEST:
 		{
 			ReplyInfo(packet->from, msg.ReadLong());
@@ -335,43 +401,64 @@ void CMaster::ProcessConnectionlessPacket( netpacket_t *packet )
 			if( !m_bRefreshing )
 				break;
 
-			uint sequence = msg.ReadLong();
-			newgameserver_t &s = ProcessInfo( msg );
-
-			unsigned short index = m_serverAddresses.Find(packet->from);
-			unsigned short rindex = m_serversRequestTime.Find(sequence);
-
-			if( index == m_serverAddresses.InvalidIndex() ||
-				rindex == m_serversRequestTime.InvalidIndex() )
-				break;
-
-			double requestTime = m_serversRequestTime[rindex];
-
-			if( m_serverAddresses[index] ) // shit happens
-				return;
-
-			m_serverAddresses[index] = true;
-			s.m_nPing = (Plat_FloatTime()-requestTime)*1000.0;
-			s.m_NetAdr = packet->from;
-			m_serverListResponse->ServerResponded( s );
-
-			m_iServersResponded++;
+			msg.ReadLong();		// sequence
+			AddServerResponse( packet->from, ProcessInfo( msg ) );
 			break;
 		}
 	}
 }
 
+void CMaster::AddServerResponse( const netadr_t &adr, newgameserver_t &s )
+{
+	unsigned short index = m_serverAddresses.Find( adr );
+	unsigned short rindex = m_serversRequestTime.Find( adr );
+
+	if( index == m_serverAddresses.InvalidIndex() ||
+		rindex == m_serversRequestTime.InvalidIndex() ||
+		m_serverAddresses[index] )		// already answered
+		return;
+
+	m_serverAddresses[index] = true;
+	s.m_nPing = (Plat_FloatTime() - m_serversRequestTime[rindex]) * 1000.0;
+	s.m_NetAdr = adr;
+	m_serverListResponse->ServerResponded( s );
+
+	m_iServersResponded++;
+}
+
+// The query every current Source server answers
+void CMaster::SendA2SInfo( const netadr_t &adr, const int *pChallenge )
+{
+	ALIGN4 char string[64] ALIGN4_POST;
+	bf_write msg( string, sizeof(string) );
+
+	msg.WriteLong( CONNECTIONLESS_HEADER );
+	msg.WriteByte( A2S_INFO );
+	msg.WriteString( A2S_KEY_STRING );
+	if( pChallenge )
+		msg.WriteLong( *pChallenge );
+
+	unsigned short index = m_serversRequestTime.Find( adr );
+	if( index == m_serversRequestTime.InvalidIndex() )
+		m_serversRequestTime.Insert( adr, Plat_FloatTime() );
+	else
+		m_serversRequestTime[index] = Plat_FloatTime();
+
+	NET_SendPacket( NULL, NS_CLIENT, adr, msg.GetData(), msg.GetNumBytesWritten() );
+}
+
 void CMaster::RequestServerInfo( const netadr_t &adr )
 {
+	SendA2SInfo( adr, NULL );
+
+	// Also the query this port's own servers answer
+
 	static ALIGN4 char string[256] ALIGN4_POST;    // Buffer for sending heartbeat
 	bf_write msg( string, sizeof(string) );
 
 	msg.WriteLong( CONNECTIONLESS_HEADER );
 	msg.WriteByte( C2S_INFOREQUEST );
-	msg.WriteLong( m_iInfoSequence );
-	m_serversRequestTime.Insert(m_iInfoSequence, Plat_FloatTime());
-
-	m_iInfoSequence++;
+	msg.WriteLong( m_iInfoSequence++ );
 	NET_SendPacket( NULL, NS_CLIENT, adr, msg.GetData(), msg.GetNumBytesWritten() );
 }
 
