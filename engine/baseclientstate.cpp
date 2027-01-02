@@ -938,8 +938,7 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 								int authprotocol = msg.ReadLong();
 								uint64 unGSSteamID = 0;
 								bool bGSSecure = false;
-#if 0
-								if ( authprotocol == PROTOCOL_STEAM )
+if ( authprotocol == PROTOCOL_STEAM )
 								{
 									if ( msg.ReadShort() != 0 )
 									{
@@ -947,17 +946,29 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 										Disconnect( "Invalid Steam key size", true );
 										return false;
 									}
-									if ( msg.GetNumBytesLeft() > sizeof(unGSSteamID) ) 
-									{
-										if ( !msg.ReadBytes( &unGSSteamID, sizeof(unGSSteamID) ) )
-										{
-											Msg( "Invalid GS Steam ID.\n" );
-											Disconnect( "Invalid GS Steam ID", true );
-											return false;
-										}
 
-										bGSSecure = ( msg.ReadByte() == 1 );
+									if ( msg.GetNumBytesLeft() < (int)( sizeof(unGSSteamID) + sizeof(byte) ) )
+									{
+										Msg( "Invalid Steam challenge packet.\n" );
+										Disconnect( "Invalid Steam challenge packet", true );
+										return false;
 									}
+
+									if ( !msg.ReadBytes( &unGSSteamID, sizeof(unGSSteamID) ) )
+									{
+										Msg( "Invalid GS Steam ID.\n" );
+										Disconnect( "Invalid GS Steam ID", true );
+										return false;
+									}
+
+									bGSSecure = ( msg.ReadByte() == 1 );
+
+									Msg(
+										"S2C_CHALLENGE: authprotocol=%d GS=%llu secure=%d\n",
+										authprotocol,
+										(unsigned long long)unGSSteamID,
+										bGSSecure ? 1 : 0 );
+
 									// The host can disable access to secure servers if you load unsigned code (mods, plugins, hacks)
 									if ( bGSSecure && !Host_IsSecureServerAllowed() )
 									{
@@ -966,7 +977,6 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 										return false;
 									}
 								}
-#endif
 								SendConnectPacket( challenge, authprotocol, unGSSteamID, bGSSecure );
 							}
 							break;

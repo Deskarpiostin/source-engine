@@ -46,6 +46,79 @@ DLL_EXPORT void Java_com_valvesoftware_ValveActivity2_setArgs(JNIEnv *env, jclas
 	strncpy( java_args, env->GetStringUTFChars(str, NULL), sizeof java_args );
 }
 
+DLL_EXPORT void Java_com_valvesoftware_ValveActivity2_setSteamAuthSessionTicket(
+    JNIEnv *env, jclass *clazz, jbyteArray ticket, jlong steamId)
+{
+    if (!ticket)
+    {
+        Msg("JNI: received null Steam auth ticket\n");
+        return;
+    }
+
+    jsize length = env->GetArrayLength(ticket);
+    if (length <= 0)
+    {
+        Msg("JNI: received empty Steam auth ticket\n");
+        return;
+    }
+
+    if (length > 1016)
+    {
+        Msg("JNI: Steam auth ticket too large: %d bytes\n", (int)length);
+        return;
+    }
+
+    jbyte *data = env->GetByteArrayElements(ticket, NULL);
+    if (!data)
+    {
+        Msg("JNI: failed to access Steam auth ticket bytes\n");
+        return;
+    }
+
+    char ticketHex[2033];
+    static const char hex[] = "0123456789abcdef";
+
+    for (jsize i = 0; i < length; ++i)
+    {
+        unsigned char b = (unsigned char)data[i];
+        ticketHex[i * 2 + 0] = hex[(b >> 4) & 0x0f];
+        ticketHex[i * 2 + 1] = hex[b & 0x0f];
+    }
+
+    ticketHex[length * 2] = 0;
+
+    char steamIdText[32];
+    snprintf(
+        steamIdText,
+        sizeof(steamIdText),
+        "%llu",
+        (unsigned long long)steamId);
+
+    if (setenv("SOURCE_ANDROID_STEAM_AUTH_TICKET", ticketHex, 1) != 0 ||
+        setenv("SOURCE_ANDROID_STEAM_ID", steamIdText, 1) != 0)
+    {
+        Msg("JNI: failed to cache Steam auth ticket in environment\n");
+        env->ReleaseByteArrayElements(ticket, data, JNI_ABORT);
+        return;
+    }
+
+    const char *verifyTicket = getenv("SOURCE_ANDROID_STEAM_AUTH_TICKET");
+    const char *verifySteamID = getenv("SOURCE_ANDROID_STEAM_ID");
+
+    Msg(
+        "JNI env verify: ticket=%s chars=%d SteamID=%s\n",
+        (verifyTicket && verifyTicket[0]) ? "present" : "MISSING",
+        verifyTicket ? (int)strlen(verifyTicket) : 0,
+        verifySteamID ? verifySteamID : "MISSING");
+
+    Msg(
+        "JNI: cached Steam auth ticket in process environment: bytes=%d SteamID=%llu\n",
+        (int)length,
+        (unsigned long long)steamId);
+
+    env->ReleaseByteArrayElements(ticket, data, JNI_ABORT);
+}
+
 void SetLauncherArgs()
 {
 #define A(a,b) LauncherArgv[iLastArgs++] = (char*)a; \
@@ -68,8 +141,6 @@ void SetLauncherArgs()
 	}
 
 	D("-fullscreen");
-	D("-nosteam");
-	D("-insecure");
 
 #undef A
 #undef D

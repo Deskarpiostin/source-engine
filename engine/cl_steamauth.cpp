@@ -13,6 +13,8 @@
 #endif
 
 #include <utlbuffer.h>
+#include <stdlib.h>
+#include <string.h>
 #include "cl_steamauth.h"
 #include "interface.h"
 #include "filesystem_engine.h"
@@ -111,27 +113,119 @@ void CSteam3Client::Activate()
 void CSteam3Client::GetAuthSessionTicket( void *pTicket, int cbMaxTicket, uint32 *pcbTicket, uint32 unIP, uint16 usPort, uint64 unGSSteamID,  bool bSecure )
 {
 #ifdef NO_STEAM
-	m_bGSSecure = bSecure;
-	*pcbTicket = 0;
+        m_bGSSecure = bSecure;
+        *pcbTicket = 0;
 
-	// VAC-secure servers are deliberately deferred to a later milestone.
-	if ( bSecure )
-		return;
+        // Android supports authenticated insecure servers for now.
+        // VAC-secure servers are a later milestone.
+        if ( bSecure )
+                return;
 
-	// JavaSteam provides the raw Steam auth-session ticket. The Source
-	// protocol expects the client's SteamID as an 8-byte prefix.
-	if ( m_nAndroidTicketSize == 0 )
-		return;
+        // JavaSteam places the raw Steam auth-session ticket into
+        // the process environment through the Android JNI bridge.
+        if ( m_nAndroidTicketSize == 0 )
+        {
+                const char *ticketHex =
+                        getenv( "SOURCE_ANDROID_STEAM_AUTH_TICKET" );
+                const char *steamIdText =
+                        getenv( "SOURCE_ANDROID_STEAM_ID" );
 
-	if ( cbMaxTicket < (int)m_nAndroidTicketSize )
-		return;
+                Msg(
+                        "NO_STEAM env ticket=%s chars=%d env SteamID=%s\n",
+                        ( ticketHex && ticketHex[0] ) ? "present" : "MISSING",
+                        ticketHex ? (int)strlen( ticketHex ) : 0,
+                        steamIdText ? steamIdText : "MISSING" );
 
-	Q_memcpy( pTicket, m_arbTicketData, m_nAndroidTicketSize );
-	*pcbTicket = m_nAndroidTicketSize;
+                if ( ticketHex && ticketHex[0] &&
+                     steamIdText && steamIdText[0] )
+                {
+                        unsigned long long steamIDValue =
+                                strtoull( steamIdText, NULL, 10 );
 
-	Msg( "Source auth ticket consumed: SteamID=%llu, bytes=%u\n",
-		(unsigned long long)m_unAndroidSteamID,
-		m_nAndroidTicketSize );
+                        size_t hexLen = strlen( ticketHex );
+
+                        if ( ( hexLen & 1 ) == 0 &&
+                             hexLen > 0 &&
+                             hexLen / 2 <=
+                                sizeof( m_arbTicketData ) - sizeof( uint64 ) )
+                        {
+                                uint8 decoded[sizeof( m_arbTicketData )];
+                                bool validHex = true;
+
+                                for ( size_t i = 0; i < hexLen / 2; ++i )
+                                {
+                                        char a = ticketHex[i * 2];
+                                        char b = ticketHex[i * 2 + 1];
+
+                                        int hi =
+                                                ( a >= '0' && a <= '9' ) ? a - '0' :
+                                                ( a >= 'a' && a <= 'f' ) ? a - 'a' + 10 :
+                                                ( a >= 'A' && a <= 'F' ) ? a - 'A' + 10 :
+                                                -1;
+
+                                        int lo =
+                                                ( b >= '0' && b <= '9' ) ? b - '0' :
+                                                ( b >= 'a' && b <= 'f' ) ? b - 'a' + 10 :
+                                                ( b >= 'A' && b <= 'F' ) ? b - 'A' + 10 :
+                                                -1;
+
+                                        if ( hi < 0 || lo < 0 )
+                                        {
+                                                validHex = false;
+                                                break;
+                                        }
+
+                                        decoded[i] =
+                                                (uint8)( ( hi << 4 ) | lo );
+                                }
+
+                                if ( validHex )
+                                {
+                                        SetAndroidAuthSessionTicket(
+                                                decoded,
+                                                (uint32)( hexLen / 2 ),
+                                                (uint64)steamIDValue );
+
+                                        Msg(
+                                                "Imported Android Steam auth ticket: bytes=%u SteamID=%llu\n",
+                                                (unsigned)( hexLen / 2 ),
+                                                steamIDValue );
+                                }
+                                else
+                                {
+                                        Warning(
+                                                "Android Steam auth ticket contains invalid hex data\n" );
+                                }
+                        }
+                        else
+                        {
+                                Warning(
+                                        "Android Steam auth ticket has invalid size\n" );
+                        }
+                }
+        }
+
+        if ( m_nAndroidTicketSize == 0 )
+        {
+                Warning(
+                        "Android Steam auth ticket was not imported\n" );
+                return;
+        }
+
+        if ( cbMaxTicket < (int)m_nAndroidTicketSize )
+                return;
+
+        Q_memcpy(
+                pTicket,
+                m_arbTicketData,
+                m_nAndroidTicketSize );
+
+        *pcbTicket = m_nAndroidTicketSize;
+
+        Msg(
+                "Source auth ticket consumed: SteamID=%llu, bytes=%u\n",
+                (unsigned long long)m_unAndroidSteamID,
+                m_nAndroidTicketSize );
 
 #else
 	CSteamID steamIDGS( unGSSteamID );

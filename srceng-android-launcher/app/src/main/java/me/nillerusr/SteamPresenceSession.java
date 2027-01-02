@@ -20,6 +20,8 @@ import in.dragonbra.javasteam.steam.handlers.steammasterserver.SteamMasterServer
 import in.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails;
 import in.dragonbra.javasteam.steam.handlers.steamuser.SteamUser;
 import in.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback;
+import in.dragonbra.javasteam.steam.handlers.steamauthticket.SteamAuthTicket;
+import in.dragonbra.javasteam.steam.handlers.steamauthticket.TicketInfo;
 import in.dragonbra.javasteam.steam.steamclient.SteamClient;
 import in.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager;
 import in.dragonbra.javasteam.steam.steamclient.callbacks.ConnectedCallback;
@@ -429,7 +431,59 @@ public final class SteamPresenceSession {
 
         publishCurrentlyPlaying();
         startServerBridge();
+        generateTf2SteamAuthTicket();
     }
+
+    private void generateTf2SteamAuthTicket() {
+            if (setupMode || stopRequested || steamClient == null || !loggedOn) {
+                return;
+            }
+
+            try {
+                SteamAuthTicket authTicket = steamClient.getHandler(SteamAuthTicket.class);
+                if (authTicket == null) {
+                    Log.e(TAG, "SteamAuthTicket handler is unavailable; cannot generate TF2 auth ticket");
+                    return;
+                }
+
+                Log.i(TAG, "Requesting Steam auth-session ticket for TF2 AppID " + TF2_APP_ID);
+
+                authTicket.getAuthSessionTicket(TF2_APP_ID).whenComplete((ticketInfo, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "TF2 Steam auth-session ticket generation failed",
+                                unwrapCompletionError(error));
+                        return;
+                    }
+
+                    if (ticketInfo == null || ticketInfo.getTicket() == null
+                            || ticketInfo.getTicket().length == 0) {
+                        Log.e(TAG, "TF2 Steam auth-session ticket generation returned an empty ticket");
+                        return;
+                    }
+
+                    try {
+                        if (steamClient.getSteamID() == null) {
+                            Log.e(TAG, "TF2 auth ticket generated, but JavaSteam has no SteamID");
+                            return;
+                        }
+
+                        long steamId64 = steamClient.getSteamID().convertToUInt64();
+                        byte[] ticket = ticketInfo.getTicket();
+
+                        Log.i(TAG, "Generated TF2 Steam auth-session ticket: bytes="
+                                + ticket.length
+                                + " SteamID=" + Long.toUnsignedString(steamId64));
+
+                        com.valvesoftware.ValveActivity2.setSteamAuthSessionTicket(
+                                ticket, steamId64);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Could not pass TF2 Steam auth-session ticket to native code", e);
+                    }
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Could not request TF2 Steam auth-session ticket", e);
+            }
+        }
 
     private synchronized void startServerBridge() {
         SteamMasterServer master = steamClient.getHandler(SteamMasterServer.class);

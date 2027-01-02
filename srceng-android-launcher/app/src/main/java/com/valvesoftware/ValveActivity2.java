@@ -20,6 +20,8 @@ public class ValveActivity2 {
 
     public static native void setArgs(String str);
 
+    public static native void setSteamAuthSessionTicket(byte[] ticket, long steamId);
+
     public static native int setenv(String str, String str2, int i);
 
     public static int findGameinfo(String path) {
