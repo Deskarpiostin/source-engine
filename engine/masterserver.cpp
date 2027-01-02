@@ -98,8 +98,9 @@ public:
 	newgameserver_t &ProcessInfo( bf_read &buf );
 
 	// SeversInfo
-	void RequestInternetServerList( const char *gamedir, IServerListResponse *response );
+	void RequestInternetServerList( const char *gamedir, int region, const char *filter, IServerListResponse *response );
 	void RequestLANServerList( const char *gamedir, IServerListResponse *response );
+	bool IsRefreshing() const;
 	void AddServerAddresses( netadr_t **adr, int count );
 	void RequestServerInfo( const netadr_t &adr );
 	void SendA2SInfo( const netadr_t &adr, const int *pChallenge );
@@ -120,8 +121,10 @@ private:
 	double m_flMasterRequestTime;
 
 	uint m_iInfoSequence;
+	int m_iRegion;
 	// Time of the last info request sent to each address
 	char m_szGameDir[256];
+	char m_szFilter[4096];
 
 	// If nomaster is true, the server will not send heartbeats to the master server
 	bool	m_bNoMasters;
@@ -156,6 +159,9 @@ CMaster::CMaster( void )
 	SetDefLessFunc( m_serversRequestTime );
 	m_bRefreshing = false;
 	m_iInfoSequence = 1;
+	m_iRegion = 255;
+	m_szGameDir[0] = 0;
+	m_szFilter[0] = 0;
 
 	Init();
 }
@@ -196,7 +202,7 @@ void CMaster::RunFrame()
 
 		if( m_serverAddresses.Count() == 0 ) // Retry masterserver request
 		{
-			g_pServersInfo->RequestInternetServerList(m_szGameDir, NULL);
+			g_pServersInfo->RequestInternetServerList(m_szGameDir, m_iRegion, m_szFilter, NULL);
 			return;
 		}
 
@@ -214,6 +220,11 @@ void CMaster::StopRefresh()
 	m_bRefreshing = false;
 	m_serverAddresses.RemoveAll();
 	m_serversRequestTime.RemoveAll();
+}
+
+bool CMaster::IsRefreshing() const
+{
+	return m_bRefreshing;
 }
 
 void CMaster::ReplyInfo( const netadr_t &adr, uint sequence )
@@ -263,6 +274,7 @@ newgameserver_t &CMaster::ProcessInfo(bf_read &buf)
 	memset( &s, 0, sizeof(s) );
 
 	s.m_nProtocolVersion = buf.ReadByte();
+	s.m_bSecure = false;
 
 	buf.ReadString( s.m_szServerName, sizeof(s.m_szServerName) );
 	buf.ReadString( s.m_szMap, sizeof(s.m_szMap) );
@@ -311,26 +323,37 @@ void CMaster::ProcessConnectionlessPacket( netpacket_t *packet )
 			if( !m_bRefreshing )
 				break;
 
-			ip = msg.ReadLong();
-			port = msg.ReadShort();
-
-			while( ip != 0 && port != 0 )
+			// Real Valve master servers return:
+			//   0x66 0x0A + 6-byte IP/port entries
+			// The Android bridge historically returns:
+			//   'J' + 6-byte IP/port entries
+			//
+			// Since the connectionless 0xFFFFFFFF header and the 0x66/'J'
+			// message byte have already been consumed, a native response has
+			// exactly one extra byte (0x0A) modulo a 6-byte entry.
+			bool bValveMasterResponse = ( msg.GetNumBytesLeft() % 6 ) == 1;
+			if ( bValveMasterResponse )
 			{
+				if ( msg.ReadByte() != 0x0A )
+					break;
+			}
+
+			while ( msg.GetNumBytesLeft() >= 6 )
+			{
+				ip = msg.ReadLong();
+				port = msg.ReadShort();
+
+				if ( ip == 0 && port == 0 )
+					break;
+
 				netadr_t adr(ip, port);
 
 				unsigned short index = m_serverAddresses.Find(adr);
 				if( index != m_serverAddresses.InvalidIndex() )
-				{
-					ip = msg.ReadLong();
-					port = msg.ReadShort();
 					continue;
-				}
 
 				m_serverAddresses.Insert(adr, false);
 				RequestServerInfo(adr);
-
-				ip = msg.ReadLong();
-				port = msg.ReadShort();
 			}
 			break;
 		}
@@ -364,7 +387,7 @@ void CMaster::ProcessConnectionlessPacket( netpacket_t *packet )
 			msg.ReadByte();					// server type
 			msg.ReadByte();					// operating system
 			s.m_bPassword = msg.ReadByte() != 0;
-			msg.ReadByte();					// VAC
+			s.m_bSecure = msg.ReadByte() != 0;	// VAC
 
 			char version[64];
 			msg.ReadString( version, sizeof(version) );
@@ -770,10 +793,14 @@ void CMaster::Shutdown(void)
 }
 
 // ServersInfo
-void CMaster::RequestInternetServerList(const char *gamedir, IServerListResponse *response)
+void CMaster::RequestInternetServerList(const char *gamedir, int region, const char *filter, IServerListResponse *response)
 {
-	if( m_bNoMasters ) return;
-	strncpy( m_szGameDir, gamedir, sizeof(m_szGameDir) );
+	if( m_bNoMasters )
+		return;
+
+	Q_strncpy( m_szGameDir, gamedir ? gamedir : "", sizeof(m_szGameDir) );
+	m_iRegion = region;
+	Q_strncpy( m_szFilter, filter ? filter : "", sizeof(m_szFilter) );
 
 	if( response )
 	{
@@ -783,18 +810,41 @@ void CMaster::RequestInternetServerList(const char *gamedir, IServerListResponse
 		m_flRetryRequestTime = m_flStartRequestTime = m_flMasterRequestTime = Plat_FloatTime();
 	}
 
-	ALIGN4 char buf[256] ALIGN4_POST;
-	bf_write msg(buf, sizeof(buf));
-
-	msg.WriteByte( C2M_CLIENTQUERY );
-	msg.WriteString(gamedir);
-
-	adrlist_t *p;
-
-	p = m_pMasterAddresses;
+	adrlist_t *p = m_pMasterAddresses;
 	while ( p )
 	{
-		NET_SendPacket(NULL, NS_CLIENT, p->adr, msg.GetData(), msg.GetNumBytesWritten() );
+		// The Android Java/Steam bridge is a compatibility endpoint that
+		// still expects the original Source-engine query:
+		//   0x31 + gamedir
+		// Real Valve masters use the documented native request:
+		//   0x31 + region + last-address + filter
+		bool bAndroidBridge = ( Q_stricmp( p->adr.ToString(), "127.0.0.2:27010" ) == 0 );
+
+		if ( bAndroidBridge )
+		{
+			ALIGN4 char bridgeBuf[256] ALIGN4_POST;
+			bf_write bridgeMsg( bridgeBuf, sizeof(bridgeBuf) );
+			bridgeMsg.WriteByte( C2M_CLIENTQUERY );
+			bridgeMsg.WriteString( m_szGameDir );
+
+			NET_SendPacket( NULL, NS_CLIENT, p->adr, bridgeMsg.GetData(), bridgeMsg.GetNumBytesWritten() );
+		}
+		else
+		{
+			ALIGN4 char buf[4608] ALIGN4_POST;
+			bf_write msg( buf, sizeof(buf) );
+
+			// Source master-server query protocol:
+			//   0x31, region, last-address, filter-string
+			// The master returns batches of IP:port pairs terminated by 0.0.0.0:0.
+			msg.WriteByte( 0x31 );
+			msg.WriteByte( (unsigned char)m_iRegion );
+			msg.WriteString( "0.0.0.0:0" );
+			msg.WriteString( m_szFilter );
+
+			NET_SendPacket( NULL, NS_CLIENT, p->adr, msg.GetData(), msg.GetNumBytesWritten() );
+		}
+
 		p = p->next;
 	}
 }

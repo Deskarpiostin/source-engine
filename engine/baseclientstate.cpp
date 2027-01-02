@@ -571,39 +571,38 @@ bool CBaseClientState::PrepareSteamConnectResponse( uint64 unGSSteamID, bool bGS
 		return true;
 	}
 
-#if 0 //!defined( NO_STEAM ) && !defined( SWDS  ) 
-	if ( !Steam3Client().SteamUser() )
-	{
-		COM_ExplainDisconnection( true, "#GameUI_ServerRequireSteam" );
-		Disconnect( "#GameUI_ServerRequireSteam", true );
-		return false;
-	}
-#endif
-
 	netadr_t checkAdr = adr;
 	if ( adr.GetType() == NA_LOOPBACK || adr.IsLocalhost() )
 	{
 		checkAdr.SetIP( net_local_adr.GetIPHostByteOrder() );
 	}
 
-#if 0 // #ifndef SWDS
-	// now append the steam3 cookie
-	char steam3Cookie[ STEAM_KEYSIZE ];
+	// Append the Steam3 authentication ticket.
+	char steam3Cookie[4096];
 	uint32 steam3CookieLen = 0;
 
-	Steam3Client().GetAuthSessionTicket( steam3Cookie, sizeof(steam3Cookie), &steam3CookieLen, checkAdr.GetIPHostByteOrder(), checkAdr.GetPort(), unGSSteamID, bGSSecure );
+	Steam3Client().GetAuthSessionTicket(
+		steam3Cookie,
+		sizeof( steam3Cookie ),
+		&steam3CookieLen,
+		checkAdr.GetIPHostByteOrder(),
+		checkAdr.GetPort(),
+		unGSSteamID,
+		bGSSecure );
 
 	if ( steam3CookieLen == 0 )
 	{
+		Warning("PrepareSteamConnectResponse: no Steam auth ticket " "(GS=%llu secure=%d)\n", (unsigned long long)unGSSteamID, bGSSecure ? 1 : 0 );
+
 		COM_ExplainDisconnection( true, "#GameUI_ServerRequireSteam" );
 		Disconnect( "#GameUI_ServerRequireSteam", true );
 		return false;
 	}
 
 	msg.WriteShort( steam3CookieLen );
-	if ( steam3CookieLen > 0 )
-		msg.WriteBytes( steam3Cookie, steam3CookieLen );
-#endif
+	msg.WriteBytes( steam3Cookie, steam3CookieLen );
+
+	Msg("C2S_CONNECT Steam auth payload: cookieBytes=%u GS=%llu secure=%d\n", steam3CookieLen, (unsigned long long)unGSSteamID, bGSSecure ? 1 : 0 );
 
 	return true;
 }

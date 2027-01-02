@@ -312,7 +312,6 @@ void CBaseGamesPage::PerformLayout()
 	}
 
 	m_pRefreshQuick->SetVisible( false );
-	m_pFilter->SetVisible(false);
 
 	Repaint();
 }
@@ -582,7 +581,9 @@ void CBaseGamesPage::LoadFilterSettings()
 	m_bFilterNoEmptyServers = filter->GetInt("NoEmpty");
 	m_bFilterNoPasswordedServers = filter->GetInt("NoPassword");
 	m_bFilterReplayServers = filter->GetInt("Replay");
-	m_pQuickListCheckButton->SetSelected( filter->GetInt( "QuickList", IsAndroid() ) );
+	// Android used to default to QuickList, which made the filter controls effectively unavailable.
+	// Let users choose the mode instead.
+	m_pQuickListCheckButton->SetSelected( filter->GetInt( "QuickList", 0 ) );
 
 	int secureFilter = filter->GetInt("Secure");
 	m_pSecureFilter->ActivateItem(secureFilter);
@@ -795,7 +796,7 @@ void CBaseGamesPage::ServerResponded( int iServer, gameserveritem_t *pServerItem
 	}
 	else
 	{
-		kv->SetInt("secure", 0);
+		kv->SetInt("secure", pServerItem->m_bSecure ? m_nImageIndexSecure : 0);
 	}
 
 	kv->SetString( "IPAddr", pServerItem->m_NetAdr.GetConnectionAddressString() );
@@ -1008,12 +1009,22 @@ void CBaseGamesPage::OnTextChanged(Panel *panel, const char *text)
 	// apply settings
 	ApplyGameFilters();
 
-	if ( m_bFiltersVisible && ( panel == m_pGameFilter || panel == m_pLocationFilter ) && ServerBrowserDialog().IsVisible() )
+	if ( m_bFiltersVisible && ServerBrowserDialog().IsVisible() &&
+		( panel == m_pGameFilter ||
+		  panel == m_pLocationFilter ||
+		  panel == m_pMapFilter ||
+		  panel == m_pMaxPlayerFilter ||
+		  panel == m_pPingFilter ||
+		  panel == m_pSecureFilter ||
+		  panel == m_pNoFullServersFilterCheck ||
+		  panel == m_pNoEmptyServersFilterCheck ||
+		  panel == m_pNoPasswordFilterCheck ||
+		  panel == m_pReplayFilterCheck ) )
 	{
-		// if they changed games and/or region then cancel the refresh because the old list they are getting
-		// will be for the wrong game, so stop and start a refresh
-		StopRefresh(); 
-		GetNewServerList(); 
+		// Re-query the master server when filters change. Filters which the master
+		// does not support (ping/max players) are still enforced per server.
+		StopRefresh();
+		GetNewServerList();
 	}
 }
 
@@ -1253,6 +1264,16 @@ void CBaseGamesPage::UpdateFilterSettings()
 		m_vecServerFilters.AddToTail( MatchMakingKeyValuePair_t( "region", szRegCode ) );
 	}
 
+	if ( m_szMapFilter[0] )
+	{
+		m_vecServerFilters.AddToTail( MatchMakingKeyValuePair_t( "map", m_szMapFilter ) );
+	}
+
+	if ( bFilterNoPassword )
+	{
+		m_vecServerFilters.AddToTail( MatchMakingKeyValuePair_t( "password", "0" ) );
+	}
+
 	// copy filter settings into filter file
 	KeyValues *filter = ServerBrowserDialog().GetFilterSaveData(GetName());
 
@@ -1463,7 +1484,7 @@ bool CBaseGamesPage::CheckSecondaryFilters( newgameserver_t &server )
 		return false;
 	}
 
-	/*if ( iFilterSecure == FILTER_SECURESERVERSONLY && !server.m_bSecure )
+	if ( iFilterSecure == FILTER_SECURESERVERSONLY && !server.m_bSecure )
 	{
 		return false;
 	}
@@ -1476,7 +1497,7 @@ bool CBaseGamesPage::CheckSecondaryFilters( newgameserver_t &server )
 	if ( m_bFilterReplayServers && !IsReplayServer( server ) )
 	{
 		return false;
-	}*/
+	}
 
 	if ( m_pQuickList->IsVisible() == false )
 	{
@@ -1721,8 +1742,36 @@ void CBaseGamesPage::StartRefresh()
 		m_hRequest = steamapicontext->SteamMatchmakingServers()->RequestHistoryServerList( GetFilterAppID().AppID(), &pFilters, nFilters, this );
 		break;*/
 	case eInternetServer:
-		g_pServersInfo->RequestInternetServerList(COM_GetModDirectory(), this);
-		//m_hRequest = steamapicontext->SteamMatchmakingServers()->RequestInternetServerList( GetFilterAppID().AppID(), &pFilters, nFilters, this );
+		{
+			char masterFilter[4096];
+			masterFilter[0] = '\0';
+
+			// Convert Source MatchMakingKeyValuePair_t filters into the
+			// legacy master-server \\key\\value format.
+			for ( int i = 0; i < m_vecServerFilters.Count(); ++i )
+			{
+				const MatchMakingKeyValuePair_t &pair = m_vecServerFilters[i];
+
+				// Region is sent as the dedicated region byte in the request.
+				if ( !Q_stricmp( pair.m_szKey, "region" ) )
+					continue;
+
+				char piece[600];
+				Q_snprintf( piece, sizeof(piece), "\\%s\\%s", pair.m_szKey, pair.m_szValue );
+
+				int currentLen = Q_strlen( masterFilter );
+				if ( currentLen + Q_strlen(piece) + 1 >= sizeof(masterFilter) )
+					break;
+
+				V_strncat( masterFilter, piece, sizeof(masterFilter) );
+			}
+
+			g_pServersInfo->RequestInternetServerList(
+				COM_GetModDirectory(),
+				GetRegionCodeToFilter(),
+				masterFilter,
+				this );
+		}
 		break;
 /*	case eSpectatorServer:
 		m_hRequest = steamapicontext->SteamMatchmakingServers()->RequestSpectatorServerList( GetFilterAppID().AppID(), &pFilters, nFilters, this );
@@ -1803,7 +1852,7 @@ void CBaseGamesPage::RefreshComplete( NServerResponse response )
 //-----------------------------------------------------------------------------
 bool CBaseGamesPage::IsRefreshing()
 {
-	return steamapicontext->SteamMatchmakingServers() && steamapicontext->SteamMatchmakingServers()->IsRefreshing( m_hRequest );
+	return g_pServersInfo != NULL && g_pServersInfo->IsRefreshing();
 }
 
 //-----------------------------------------------------------------------------
@@ -2058,29 +2107,17 @@ const char *CBaseGamesPage::GetConnectCode()
 
 void CBaseGamesPage::ServerResponded( newgameserver_t &server )
 {
-	Assert( server.m_NetAdr.GetIPHostByteOrder() != 0 );
+	if ( server.m_NetAdr.GetIPHostByteOrder() == 0 )
+		return;
 
 	newgameserver_t *pServerItem = &server;
 
-	// check filters
-	bool removeItem = false;
-#if 0
+	// Apply both the master-level and per-server filters before displaying it.
 	if ( !CheckPrimaryFilters( server ) )
-	{
-		// server has been filtered at a primary level
-		// remove from lists
-		//pServer->m_bDoNotRefresh = true;
+		return;
 
-		// remove from UI list
-		//removeItem = true;
+	if ( !CheckSecondaryFilters( server ) )
 		return;
-	}
-	else if (!CheckSecondaryFilters( server ))
-	{
-		// we still ping this server in the future; however it is removed from UI list
-		return;
-	}
-#endif
 
 	// new entry
 	KeyValues *kv = new KeyValues("Server");

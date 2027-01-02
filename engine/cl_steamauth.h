@@ -28,6 +28,12 @@ public:
 	void GetAuthSessionTicket( void *pTicket, int cbMaxTicket, uint32 *pcbTicket, uint32 unIP, uint16 usPort, uint64 unGSSteamID, bool bSecure );
 	void CancelAuthTicket();
 
+	// Android/JavaSteam bridge. The supplied ticket is the raw Steam auth
+	// session ticket; Source prepends the local 64-bit SteamID when sending
+	// C2S_CONNECT.
+	void SetAndroidAuthSessionTicket( const void *pTicket, uint32 cbTicket, uint64 steamID );
+	void ClearAndroidAuthSessionTicket();
+
 	bool BGSSecure() { return m_bGSSecure; }
 	void RunFrame();
 #if !defined(NO_STEAM)
@@ -51,6 +57,10 @@ private:
 	CSteamID m_steamIDGS;
 	uint32 m_nTicketSize;
 	unsigned char m_arbTicketData[ 1024 ];
+
+	// Used only for NO_STEAM Android builds.
+	uint64 m_unAndroidSteamID;
+	uint32 m_nAndroidTicketSize;
 };
 
 #ifndef SWDS

@@ -56,6 +56,8 @@ CSteam3Client::CSteam3Client()
 	m_unIP = 0;
 	m_usPort = 0;
 	m_nTicketSize = 0;
+	m_unAndroidSteamID = 0;
+	m_nAndroidTicketSize = 0;
 }
 
 
@@ -110,6 +112,27 @@ void CSteam3Client::GetAuthSessionTicket( void *pTicket, int cbMaxTicket, uint32
 {
 #ifdef NO_STEAM
 	m_bGSSecure = bSecure;
+	*pcbTicket = 0;
+
+	// VAC-secure servers are deliberately deferred to a later milestone.
+	if ( bSecure )
+		return;
+
+	// JavaSteam provides the raw Steam auth-session ticket. The Source
+	// protocol expects the client's SteamID as an 8-byte prefix.
+	if ( m_nAndroidTicketSize == 0 )
+		return;
+
+	if ( cbMaxTicket < (int)m_nAndroidTicketSize )
+		return;
+
+	Q_memcpy( pTicket, m_arbTicketData, m_nAndroidTicketSize );
+	*pcbTicket = m_nAndroidTicketSize;
+
+	Msg( "Source auth ticket consumed: SteamID=%llu, bytes=%u\n",
+		(unsigned long long)m_unAndroidSteamID,
+		m_nAndroidTicketSize );
+
 #else
 	CSteamID steamIDGS( unGSSteamID );
 
@@ -199,12 +222,49 @@ void CSteam3Client::GetAuthSessionTicket( void *pTicket, int cbMaxTicket, uint32
 //-----------------------------------------------------------------------------
 // Purpose: Tell steam that we are leaving a server
 //-----------------------------------------------------------------------------
+void CSteam3Client::SetAndroidAuthSessionTicket( const void *pTicket, uint32 cbTicket, uint64 steamID )
+{
+	m_nAndroidTicketSize = 0;
+	m_unAndroidSteamID = 0;
+
+	if ( !pTicket || cbTicket == 0 )
+		return;
+
+	if ( cbTicket > sizeof(m_arbTicketData) - sizeof(uint64) )
+	{
+		Warning( "Android Steam auth ticket is too large: %u bytes\n", cbTicket );
+		return;
+	}
+
+	Q_memcpy( m_arbTicketData, &steamID, sizeof(steamID) );
+	Q_memcpy( m_arbTicketData + sizeof(steamID), pTicket, cbTicket );
+
+	m_unAndroidSteamID = steamID;
+	m_nAndroidTicketSize = sizeof(steamID) + cbTicket;
+
+	Msg( "Android Steam auth ticket cached: SteamID=%llu, size=%u\n",
+		(unsigned long long)m_unAndroidSteamID,
+		cbTicket );
+}
+
+void CSteam3Client::ClearAndroidAuthSessionTicket()
+{
+	m_nAndroidTicketSize = 0;
+	m_unAndroidSteamID = 0;
+	Q_memset( m_arbTicketData, 0, sizeof(m_arbTicketData) );
+}
+
 void CSteam3Client::CancelAuthTicket()
 {
 	m_bGSSecure = false;
+
+#ifdef NO_STEAM
+	ClearAndroidAuthSessionTicket();
+	return;
+#else
 	if ( !SteamUser() )
 		return;
-
+#endif
 #if !defined( NO_STEAM )
 	if ( m_hAuthTicket != k_HAuthTicketInvalid )
 		SteamUser()->CancelAuthTicket( m_hAuthTicket );
@@ -215,6 +275,18 @@ void CSteam3Client::CancelAuthTicket()
 	SteamUser()->AdvertiseGame( steamIDGS, 0, 0 );
 	m_hAuthTicket = k_HAuthTicketInvalid;
 #endif
+}
+
+// C-callable bridge entry points for the Android/JNI layer.
+// The Java side supplies TicketInfo.ticket and SteamClient.getSteamID().convertToUInt64().
+extern "C" void Steam3Client_SetAndroidAuthSessionTicket( const void *pTicket, uint32 cbTicket, uint64 steamID )
+{
+	Steam3Client().SetAndroidAuthSessionTicket( pTicket, cbTicket, steamID );
+}
+
+extern "C" void Steam3Client_ClearAndroidAuthSessionTicket()
+{
+	Steam3Client().ClearAndroidAuthSessionTicket();
 }
 
 

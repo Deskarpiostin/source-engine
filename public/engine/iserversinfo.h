@@ -30,6 +30,7 @@ public:
 	int m_nProtocolVersion;
 	bool m_bHadSuccessfulResponse;	///< server has responded successfully in the past
 	bool m_bDoNotRefresh;						///< server is marked as not responding and should no longer be refreshed
+	bool m_bSecure;										///< server reports VAC/anti-cheat enabled
 	char m_szGameDir[MAX_PATH];				 ///< current game directory
 	char m_szMap[MAX_PATH];					///< current map
 	char m_szGameTags[MAX_PATH];
@@ -87,8 +88,9 @@ public:
 class IServersInfo
 {
 public:
-	virtual void RequestInternetServerList( const char *gamedir, IServerListResponse *response ) = 0;
+	virtual void RequestInternetServerList( const char *gamedir, int region, const char *filter, IServerListResponse *response ) = 0;
 	virtual void RequestLANServerList( const char *gamedir, IServerListResponse *response ) = 0;
+	virtual bool IsRefreshing() const = 0;
 	virtual void StopRefresh() = 0;
 
 	//virtual HServerQuery PingServer( uint32 unIP, uint16 usPort, ISteamMatchmakingPingResponse *pRequestServersResponse ) = 0; 
